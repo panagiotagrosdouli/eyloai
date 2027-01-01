@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler, { deletionReceipt } from "../server/account-deletion.js";
+import { readFileSync } from "node:fs";
+import handler, { deletionAvailable, deletionReceipt, resumeConfirmedDeletions } from "../server/account-deletion.js";
 const uid = "d0000000-0000-4000-8000-000000000001",
   id = "d0000000-0000-4000-8000-000000000010";
 const env = {
@@ -393,3 +394,65 @@ test("receipt progress consumes a bounded per-job quota before claiming a worker
     );
     assert.equal(state.authDeleted, false);
   }));
+
+const live = {
+  VERCEL_ENV: "production",
+  EYLO_ENVIRONMENT: "",
+  EYLO_STAGING_SUPABASE_REF: "",
+  EYLO_STAGING_CONFIRMED_REF: "",
+  EYLO_PRIVACY_WORKER_SECRET: "",
+  SUPABASE_URL: "https://kbzjngpzxpniaumlupaa.supabase.co",
+  VITE_SUPABASE_URL: "https://kbzjngpzxpniaumlupaa.supabase.co",
+};
+const withEnv = (patch, run) => {
+  const before = Object.fromEntries(Object.keys(patch).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, patch);
+  try {
+    return run();
+  } finally {
+    for (const [key, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+};
+test("production needs the explicit switch, EYLO's own project and no payment credentials", () => {
+  const check = (patch) => deletionAvailable({ ...env, ...live, ...patch });
+  assert.equal(check({}), true);
+  assert.equal(check({ EYLO_PRIVACY_DELETION_ENABLED: "" }), false);
+  assert.equal(check({ STRIPE_SECRET_KEY: "fixture" }), false);
+  assert.equal(check({ STRIPE_WEBHOOK_SECRET: "fixture" }), false);
+  assert.equal(check({ SUPABASE_SECRET_KEY: "" }), false);
+  assert.equal(check({ SUPABASE_URL: env.SUPABASE_URL, VITE_SUPABASE_URL: env.SUPABASE_URL }), false);
+});
+test("production receipts depend on the server key and worker calls stay closed without a worker secret", async () => {
+  const receipt = (key) => withEnv({ ...env, ...live, SUPABASE_SECRET_KEY: key }, () => deletionReceipt(id));
+  assert.match(receipt("first"), /^eylo_delete_[a-f0-9-]{36}_[a-f0-9]{64}$/);
+  assert.notEqual(receipt("first"), receipt("second"));
+  await setup(async ({ state, call }) => {
+    for (const authorization of ["Bearer ", "Bearer undefined"])
+      assert.equal((await call({ action: "worker" }, { authorization })).statusCode, 401);
+    assert.equal(state.calls.length, 0);
+  }, live);
+});
+test("the daily run finishes an interrupted confirmed deletion and starts none", () =>
+  setup(async ({ state }) => {
+    const original = globalThis.fetch;
+    globalThis.fetch = (url, options) => String(url).endsWith("/pending_account_deletion") && state.phase === "complete"
+      ? Promise.resolve(Response.json(null)) : original(url, options);
+    assert.deepEqual(await resumeConfirmedDeletions(), { completed: 1, batches: 2 });
+    assert.equal(state.authDeleted, true);
+    assert.equal(state.calls.some((c) => c.path.endsWith("start_account_deletion")), false);
+  }));
+test("the hosted completion script carries the reviewed migration bodies", () => {
+  const read = (path) => readFileSync(new URL("../supabase/" + path, import.meta.url), "utf8");
+  const script = read("recovery/account_deletion_live.sql");
+  const migration = read("migrations/20261114063216_account_deletion_lifecycle.sql");
+  const bodies = migration.slice(migration.indexOf("create function public.start_account_deletion"))
+    .match(/as \$\$[\s\S]*?\$\$;/g);
+  assert.ok(bodies.length >= 9);
+  for (const body of bodies) assert.ok(script.includes(body));
+  for (const name of ["20261128152000_auth_account_cascade_privileges", "20261128170000_auth_account_cascade_key_reads", "20261128180000_auth_cascade_skip_project_unlink"])
+    assert.ok(script.includes(read(`migrations/${name}.sql`).trim()));
+  assert.ok(script.includes(migration.match(/array\['profiles'.*?\]/)[0]));
+});

@@ -5,6 +5,7 @@ import {
   readMonitorProviderRecords, boundedOpenAlexAbstract, MonitorProviderResponseError,
 } from '../supabase/functions/_shared/monitor-provider-response.mjs';
 import { runDailyBriefings } from '../server/daily-briefing.mjs';
+import { resumeConfirmedDeletions } from '../server/account-deletion.js';
 
 const OPENALEX_URL = 'https://api.openalex.org/works';
 const CROSSREF_URL = 'https://api.crossref.org/works';
@@ -294,6 +295,11 @@ export default async function handler(request, response) {
   if (!readSupabaseApiConfig().hasServerConfig) {
     return response.status(503).json({ error: 'Scheduled monitoring needs an explicitly configured Supabase project and server key.' });
   }
+
+  // First, so that a failing source cannot leave a confirmed deletion half done.
+  await resumeConfirmedDeletions().catch(error => {
+    console.error('Confirmed account deletion is still pending', { status: error?.status || null });
+  });
 
   try {
     const [watchlists, discoveries] = await Promise.all([

@@ -6,22 +6,37 @@ const UUID = "[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}";
 const uuid = (value) =>
   typeof value === "string" && new RegExp("^" + UUID + "$").test(value);
 const CONFIRM = "DELETE MY EYLO ACCOUNT";
+// Production derives its receipt key from the database key it already holds, so
+// there is no second secret to manage. Rotating that key ends open receipts; the
+// daily recovery run still finishes those deletions.
+function receiptKey(env = process.env) {
+  const configured = String(env.EYLO_PRIVACY_WORKER_SECRET || "");
+  if (configured || env.VERCEL_ENV !== "production") return configured;
+  const { serverKey } = readSupabaseApiConfig(env);
+  return serverKey
+    ? crypto.createHmac("sha256", serverKey).update("eylo-deletion-receipt-key-v1").digest("hex")
+    : "";
+}
 export function deletionAvailable(env = process.env) {
+  const config = readSupabaseApiConfig(env);
   return (
     env.EYLO_PRIVACY_DELETION_ENABLED === "true" &&
-    // This candidate only handles isolated free-account staging. Do not allow
-    // deletion alongside in-flight checkout/webhook activity before the full
-    // billing cancellation/retention lifecycle is implemented and accepted.
+    // Free accounts only. Do not allow deletion alongside in-flight
+    // checkout/webhook activity before the billing cancellation/retention
+    // lifecycle is implemented and accepted.
     !env.STRIPE_SECRET_KEY &&
     !env.STRIPE_WEBHOOK_SECRET &&
-    verifyStagingConfig(env).ok &&
-    String(env.EYLO_PRIVACY_WORKER_SECRET || "").length >= 32 &&
-    readSupabaseApiConfig(env).hasServerConfig
+    // readSupabaseApiConfig accepts only EYLO's own project in production.
+    (env.VERCEL_ENV === "production"
+      ? config.hasPublicConfig
+      : verifyStagingConfig(env).ok) &&
+    receiptKey(env).length >= 32 &&
+    config.hasServerConfig
   );
 }
 function signature(id) {
   return crypto
-    .createHmac("sha256", process.env.EYLO_PRIVACY_WORKER_SECRET)
+    .createHmac("sha256", receiptKey())
     .update("eylo-deletion-receipt-v1:" + id)
     .digest("hex");
 }
@@ -196,6 +211,24 @@ async function runBatch(config, id) {
     }).catch(() => {});
   }
 }
+/** Finish deletions that people already confirmed but whose page was closed.
+ * It can only continue existing jobs, never create one.
+ * @param {number} [maxBatches] */
+export async function resumeConfirmedDeletions(maxBatches = 10) {
+  const summary = { completed: 0, batches: 0 };
+  if (!deletionAvailable()) return summary;
+  const config = readSupabaseApiConfig();
+  while (summary.batches < maxBatches) {
+    const id = await rpc(config, "pending_account_deletion", {});
+    if (!id) break;
+    if (!uuid(id)) throw new DeletionError("INVALID_DELETION_JOB");
+    summary.batches += 1;
+    const result = await runBatch(config, id);
+    if (result.phase === "complete") summary.completed += 1;
+    else if (result.busy) break;
+  }
+  return summary;
+}
 export default async function accountDeletion(req, res) {
   if (applyCors(req, res, ["GET", "POST"])) return;
   res.setHeader("Cache-Control", "private, no-store");
@@ -205,7 +238,11 @@ export default async function accountDeletion(req, res) {
   if (req.method === "GET")
     return res
       .status(200)
-      .json({ available, scope: "staging-only", confirmation: CONFIRM });
+      .json({
+        available,
+        scope: process.env.VERCEL_ENV === "production" ? "free-accounts" : "staging-only",
+        confirmation: CONFIRM,
+      });
   if (!available)
     return res.status(503).json({ error: "VERIFIED_STAGING_REQUIRED" });
   if (
@@ -265,7 +302,7 @@ export default async function accountDeletion(req, res) {
         return res.status(409).json({ error: "MFA_VERIFICATION_REQUIRED" });
       const budget = await rpc(config, "consume_discovery_rate_limit", {
         p_subject_hash: crypto
-          .createHmac("sha256", process.env.EYLO_PRIVACY_WORKER_SECRET)
+          .createHmac("sha256", receiptKey())
           .update("eylo-deletion-reauth:" + user.id)
           .digest("hex"),
         p_limit: 5,
@@ -324,6 +361,7 @@ export default async function accountDeletion(req, res) {
         return res.status(401).json({ error: "INVALID_DELETION_RECEIPT" });
     } else if (body.action === "worker") {
       if (
+        !process.env.EYLO_PRIVACY_WORKER_SECRET ||
         !secureEqual(
           req.headers?.authorization,
           "Bearer " + process.env.EYLO_PRIVACY_WORKER_SECRET,
@@ -338,7 +376,7 @@ export default async function accountDeletion(req, res) {
     } else return res.status(400).json({ error: "INVALID_ACTION" });
     const progressBudget = await rpc(config, "consume_discovery_rate_limit", {
       p_subject_hash: crypto
-        .createHmac("sha256", process.env.EYLO_PRIVACY_WORKER_SECRET)
+        .createHmac("sha256", receiptKey())
         .update("eylo-deletion-progress:" + id)
         .digest("hex"),
       p_limit: 30,
