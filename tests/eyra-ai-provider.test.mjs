@@ -180,3 +180,11 @@ test('OVHcloud keyless access sends no credential and uses its tool history form
     { type: 'message', role: 'tool', tool_call_id: 'c2', name: 'notes_list', content: '[1]' },
   ]);
 });
+
+test('only OVHcloud limits are treated as rate limits without a quota', async () => {
+  const { providerLimitsAreRateOnly } = await import('../server/eyra-ai-provider.mjs');
+  const gateway = baseUrl => ({ provider: 'gateway', baseUrl });
+  assert.equal(providerLimitsAreRateOnly(gateway('https://oai.endpoints.kepler.ai.cloud.ovh.net/v1')), true);
+  assert.equal(providerLimitsAreRateOnly(gateway('https://api.groq.com/openai/v1')), false);
+  assert.equal(providerLimitsAreRateOnly({ provider: 'openai' }), false);
+});

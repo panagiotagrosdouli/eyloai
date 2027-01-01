@@ -705,7 +705,7 @@ try {
 
 
   await page.goto(`${origin}/projects/${tables.projects[0].id}`);
-  await page.getByRole('button', { name: 'More', exact: true }).filter({ visible: true }).last().click();
+  await page.locator('.project-more-tabs').click();
   await page.getByRole('button', { name: 'Reproducibility', exact: true }).click();
   await page.getByLabel('Materials assessed (required)').fill('Protocol v1');
   await page.getByRole('button', { name: 'Save checklist', exact: true }).click();

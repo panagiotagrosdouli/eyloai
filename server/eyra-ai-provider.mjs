@@ -50,6 +50,15 @@ function ovhInput(input) {
   return items;
 }
 
+/**
+ * OVHcloud documents a per-minute request limit and no usage quota, so its 429
+ * always means "wait". Its error body lacks the OpenAI codes that say so.
+ * @param {any} provider
+ */
+export function providerLimitsAreRateOnly(provider) {
+  return provider?.provider === 'gateway' && gatewayHost(provider.baseUrl) === OVH_HOST;
+}
+
 /** @param {any} provider @param {Record<string, string>} headers */
 export function gatewayHeaders(provider, headers) {
   if (provider.apiKey !== ANONYMOUS_CREDENTIAL || gatewayHost(provider.baseUrl) !== OVH_HOST) return headers;

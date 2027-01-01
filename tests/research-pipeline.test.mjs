@@ -42,3 +42,42 @@ test('keeps three candidates when deterministic scoring rejects everything', asy
   const result = await scoreResearchCandidates(candidates, { key_terms: ['quantum'] }, { fetcher: async () => response({ ok: false, status: 500, json: {} }) });
   assert.equal(result.scored.filter(item => item.kept).length >= 3, true);
 });
+
+test('arXiv entries keep their title, abstract, year and authors', async () => {
+  const feed = `<feed><title>query</title><entry>
+    <id>http://arxiv.org/abs/2611.00001v1</id><title>Tide &amp; surge
+    models</title><published>2026-11-02T00:00:00Z</published>
+    <summary xml:space="preserve">Coastal evidence.</summary>
+    <author><name>Ada Lee</name></author></entry></feed>`;
+  const fetcher = async url => url.includes('export.arxiv.org')
+    ? response({ text: feed })
+    : response({ json: { results: [], resultList: { result: [] } } });
+  const { records } = await retrieveResearch({ query: 'coastal', fetcher });
+  assert.equal(records.length, 1);
+  assert.equal(records[0].title, 'Tide & surge models');
+  assert.equal(records[0].abstract, 'Coastal evidence.');
+  assert.equal(records[0].year, 2026);
+  assert.equal(records[0].url, 'http://arxiv.org/abs/2611.00001v1');
+  assert.deepEqual(records[0].authors, ['Ada Lee']);
+});
+
+test('author and institution lookups never ask OpenAlex for a relevance sort', async () => {
+  const work = {
+    id: 'https://openalex.org/W1', title: 'Paper', publication_year: 2025,
+    authorships: [{ author: { id: 'https://openalex.org/A1', display_name: 'Ada' }, institutions: [{ id: 'https://openalex.org/I1' }] }],
+  };
+  const fetcher = async url => {
+    const { hostname, pathname, searchParams } = new URL(url);
+    if (hostname !== 'api.openalex.org') return response({ json: { resultList: { result: [] } }, text: '<feed></feed>' });
+    // The real API answers 4xx to a relevance sort without a search term.
+    if (searchParams.get('sort') && !searchParams.get('search')) return response({ ok: false, status: 400 });
+    if (pathname === '/works') return response({ json: { results: [work] } });
+    return response({ json: { results: [pathname === '/authors'
+      ? { id: 'https://openalex.org/A1', display_name: 'Ada' }
+      : { id: 'https://openalex.org/I1', display_name: 'Lab' }] } });
+  };
+  const result = await retrieveResearch({ query: 'q', fetcher });
+  assert.deepEqual(result.researchers.map(item => item.name), ['Ada']);
+  assert.deepEqual(result.institutions.map(item => item.name), ['Lab']);
+  assert.deepEqual(result.warnings, []);
+});

@@ -161,3 +161,11 @@ test('rejects schema constraints that would otherwise be silently discarded or w
     additionalProperties: false,
   });
 });
+
+test('a rate-only provider limit is reported as a wait, not as an unknown limit', async () => {
+  const limit = (body, headers = {}) => new Response(JSON.stringify(body), { status: 429, headers });
+  const plain = await inspectOpenAiLimit(limit({ message: 'Too many requests' }), { rateLimitOnly: true });
+  assert.deepEqual(plain, { quotaExhausted: false, rateLimited: true, failureClass: 'rate_limited', retryAfter: 60 });
+  assert.equal((await inspectOpenAiLimit(limit({}, { 'retry-after': '12' }), { rateLimitOnly: true })).retryAfter, 12);
+  assert.equal((await inspectOpenAiLimit(limit({}))).failureClass, 'unclassified_429');
+});

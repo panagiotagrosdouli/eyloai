@@ -12,7 +12,7 @@ export async function waitForProviderRetry(details, signal) {
  * OpenAI Responses boundary helpers. These functions operate on provider data,
  * which is untrusted. Never expose raw upstream error bodies to users or logs.
  */
-export async function inspectOpenAiLimit(response) {
+export async function inspectOpenAiLimit(response, { rateLimitOnly = false } = {}) {
   let signals = [];
   try {
     const payload = await response.json();
@@ -24,10 +24,10 @@ export async function inspectOpenAiLimit(response) {
   } catch { /* Malformed provider errors are generic rate limits. */ }
   const quotaExhausted = signals.some(signal =>
     ['insufficient_quota', 'billing_hard_limit_reached', 'quota_exceeded'].includes(signal));
-  const rateLimited = signals.some(signal => signal === 'rate_limit_exceeded');
+  const rateLimited = rateLimitOnly || signals.some(signal => signal === 'rate_limit_exceeded');
   const rawRetry = response.headers?.get?.('retry-after');
   const retryAfter = rawRetry !== null && rawRetry !== undefined && /^\d{1,4}$/.test(String(rawRetry))
-    ? Math.min(300, Number(rawRetry)) : null;
+    ? Math.min(300, Number(rawRetry)) : rateLimitOnly && !quotaExhausted ? 60 : null;
   return {
     quotaExhausted,
     rateLimited: !quotaExhausted && rateLimited,
