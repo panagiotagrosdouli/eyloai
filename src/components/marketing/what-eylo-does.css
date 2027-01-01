@@ -1,0 +1,43 @@
+.premium-landing .eylo-does-inner { display: grid; gap: clamp(3rem, 6vw, 5rem) clamp(2rem, 4vw, 4rem); max-width: 1350px; margin-inline: auto; }
+.premium-landing .eylo-does h2 { font-size: clamp(2.25rem, 4.5vw, 4rem); font-weight: 750; letter-spacing: -.035em; line-height: 1.04; }
+.premium-landing .eylo-does h3 { font-size: clamp(1.5rem, 2.4vw, 2.125rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; text-wrap: balance; }
+.premium-landing .eylo-does p { max-width: 34rem; margin-top: 1rem; color: var(--company-muted); font-size: 1.0625rem; line-height: 1.65; }
+.premium-landing .eylo-does article { display: grid; align-content: start; gap: 1.75rem; min-width: 0; }
+.premium-landing .eylo-does img { width: 100%; height: auto; border: 1px solid var(--company-border); border-radius: .875rem; box-shadow: 0 32px 64px -44px #0a1a3d99; }
+.premium-landing .eylo-does .eylo-does-note { margin-top: 0; font-size: .875rem; }
+
+@media (min-width: 64rem) {
+  .premium-landing .eylo-does-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .premium-landing .eylo-does :is(header, article:nth-of-type(1), .eylo-does-note) { grid-column: 1 / -1; }
+  .premium-landing .eylo-does article:nth-of-type(1) { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: center; gap: clamp(2rem, 5vw, 5rem); }
+}
+
+/* EYRA: example requests, each with what EYRA does for it. */
+.premium-landing .eyra-asks > div { border-bottom: 1px solid var(--company-border); padding-block: 1.25rem; }
+.premium-landing .eyra-asks > div:first-child { border-top: 1px solid var(--company-border); }
+.premium-landing .eyra-asks dt { font-size: 1.1875rem; font-weight: 650; line-height: 1.35; }
+.premium-landing .eyra-asks dd { margin-top: .375rem; color: var(--company-muted); line-height: 1.55; }
+
+.premium-landing main #how-it-works > div { padding-inline: max(1.25rem, calc((100% - 1350px) / 2)); }
+@media (min-width: 40rem) { .premium-landing main #how-it-works > div { padding-inline: max(2.25rem, calc((100% - 1350px) / 2)); } }
+@media (min-width: 64rem) { .premium-landing main #how-it-works > div { padding-inline: max(4rem, calc((100% - 1350px) / 2)); } }
+
+/* Sign-in: one email field, then the full form with the email already filled in. */
+.premium-landing .stage-start { background: var(--company-tint); color: var(--company-ink); scroll-margin-top: 4rem; }
+.premium-landing .stage-start > div { display: grid; gap: 2.5rem; max-width: 1350px; margin-inline: auto; }
+.premium-landing .stage-start h2 { max-width: 14ch; font-size: clamp(2.25rem, 4.5vw, 4rem); font-weight: 750; letter-spacing: -.035em; line-height: 1.04; }
+.premium-landing .stage-start-copy > p { max-width: 32rem; margin-top: 1.25rem; color: var(--company-muted); font-size: 1.0625rem; line-height: 1.65; }
+.premium-landing .stage-start-card { display: grid; gap: .75rem; border-radius: 1.25rem; border: 1px solid var(--company-border); background: #fff; color: #0a1a3d; padding: clamp(1.5rem, 3vw, 2.25rem); }
+.premium-landing .stage-start-card label { font-weight: 650; }
+.premium-landing .stage-start-card input { min-height: 3.25rem; width: 100%; border: 1px solid #7c8cab; border-radius: .75rem; background: #fff !important; color: #0a1a3d !important; padding-inline: 1rem; font-size: 1rem; }
+.premium-landing .stage-start-card input::placeholder { color: #52617d; }
+.premium-landing .stage-start-card :is(button, a) { display: inline-flex; min-height: 3.25rem; align-items: center; justify-content: center; border: 1px solid #1457d9; border-radius: .75rem; padding-inline: 1.25rem; font-weight: 650; text-align: center; }
+.premium-landing .stage-start-card .start-main { background: #1457d9; color: #fff; }
+.premium-landing .stage-start-card .start-main:hover { background: #0f47b5; }
+.premium-landing .stage-start-card .start-other { border-color: #c3cde0; color: #0a1a3d; background: #fff; }
+.premium-landing .stage-start-card .start-other:hover { background: #eef3fb; }
+.premium-landing .stage-start-card p { color: #45546f; font-size: .875rem; line-height: 1.55; }
+.premium-landing .stage-start-card :is(button, a, input):focus-visible { outline: 3px solid #24aaf3; outline-offset: 2px; }
+@media (min-width: 64rem) {
+  .premium-landing .stage-start > div { grid-template-columns: 1.1fr .9fr; align-items: center; gap: 5rem; }
+}

@@ -54,8 +54,8 @@ test('all runtime source files use the selected EYRA branding, not the archived 
     assert.match(source, /import \{ EyraOrb \} from '@\/components\/brand\/BrandLogo'/);
     assert.match(source, /<EyraOrb\s/);
   }
-  const landing = read('src/components/marketing/LandingPreview.jsx');
+  const landing = read('src/pages/Landing.jsx');
   assert.match(landing, /brand\/eyra-identity-light\.webp/);
-  assert.match(landing, /width="480"\s+height="162"\s+loading="lazy"\s+decoding="async"\s+className="h-28 w-full object-contain"/);
+  assert.match(landing, /width="480"\s+height="162"\s+loading="lazy"\s+decoding="async"\s+className="h-auto max-h-32 w-full object-contain"/);
   assert.match(read('src/lib/monitoring-service.js'), /icon: `\$\{import\.meta\.env\.BASE_URL\}brand\/eyra-runtime-orb\.webp`/);
 });
