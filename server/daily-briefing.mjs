@@ -3,6 +3,7 @@ import { gatewayHeaders, gatewayRequestBody, resolveEyraAiProvider } from './eyr
 
 const MAX_RECORDS = 20;
 const MAX_CONTEXT_CHARS = 14000;
+const AI_PROVIDER_TIMEOUT_MS = 15_000;
 
 function isoDate(now = new Date()) {
   return now.toISOString().slice(0, 10);
@@ -67,7 +68,7 @@ function contextFor({ profile, projects = [], discoveries = [], notifications = 
   }).slice(0, MAX_CONTEXT_CHARS);
 }
 
-async function generateWithOpenAI(input, fetcher) {
+async function generateWithOpenAI(input, fetcher, signal) {
   const provider = resolveEyraAiProvider(process.env);
   if ((provider.provider !== 'openai' && provider.provider !== 'gateway') || !provider.apiKey) return null;
   const endpoint = provider.provider === 'gateway'
@@ -75,6 +76,7 @@ async function generateWithOpenAI(input, fetcher) {
     : 'https://api.openai.com/v1/responses';
   const response = await fetcher(endpoint, {
     method: 'POST',
+    signal,
     headers: gatewayHeaders(provider, { authorization: `Bearer ${provider.apiKey}`, 'content-type': 'application/json' }),
     body: JSON.stringify(gatewayRequestBody(provider.provider === 'gateway' ? provider.baseUrl : '', {
       model: provider.model || process.env.OPENAI_MODEL || 'gpt-5.6',
@@ -115,12 +117,26 @@ async function generateWithOpenAI(input, fetcher) {
   };
 }
 
-export async function generateDailyBriefing(input, { fetcher = globalThis.fetch } = {}) {
+export async function generateDailyBriefing(input, { fetcher = globalThis.fetch, timeoutMs = AI_PROVIDER_TIMEOUT_MS } = {}) {
   const fallback = buildDeterministicBriefing(input);
+  const controller = new AbortController();
+  let timeoutId;
   try {
-    return await generateWithOpenAI(contextFor(input), fetcher) || fallback;
+    const timeout = new Promise(resolve => {
+      timeoutId = setTimeout(() => {
+        controller.abort();
+        resolve(null);
+      }, timeoutMs);
+    });
+    const generated = await Promise.race([
+      generateWithOpenAI(contextFor(input), fetcher, controller.signal),
+      timeout,
+    ]);
+    return generated || fallback;
   } catch {
     return fallback;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 }
 

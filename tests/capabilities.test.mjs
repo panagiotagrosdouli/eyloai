@@ -10,7 +10,7 @@ const keys = [
   'EYLO_ENVIRONMENT', 'EYLO_BILLING_TEST_ENABLED', 'EYLO_STAGING_SUPABASE_REF', 'EYLO_STAGING_CONFIRMED_REF',
   'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
   'VITE_SUPABASE_URL', 'SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEY',
-  'EYLO_ANALYTICS_ENABLED',
+  'EYLO_ANALYTICS_ENABLED', 'CRON_SECRET',
 ];
 const snapshot = Object.fromEntries(keys.map(key => [key, process.env[key]]));
 afterEach(() => {
@@ -72,6 +72,16 @@ test('contact is available only when all email delivery settings are present', (
   const missingAfterEnable = response();
   handler({ method: 'GET' }, missingAfterEnable);
   assert.equal(missingAfterEnable.body.contact, false, 'opt-in must not bypass missing credentials');
+});
+
+test('automatic watchlists are advertised only when the scheduler can authenticate', () => {
+  clearKeys();
+  process.env.CRON_SECRET = 'cron-test-secret';
+  process.env.VITE_SUPABASE_URL = 'https://eylo-capability-test.supabase.co';
+  process.env.SUPABASE_SECRET_KEY = 'server-test-key';
+  const res = response();
+  handler({ method: 'GET' }, res);
+  assert.equal(res.body.scheduled_monitoring, true);
 });
 
 test('billing requires every secret, price and server-side Supabase credential', () => {

@@ -31,6 +31,7 @@ import { durationSeconds } from "@/lib/time-tracker-data.mjs";
 import { validateWorkplan } from "@/lib/project-workplan.mjs";
 import ToolPageHeader from "@/components/products/ToolPageHeader";
 import { DIRECTORY } from "@/lib/product-directory.mjs";
+import { apiUrl } from "@/lib/api-url";
 const TITLES = {
   memory: "Memory",
   translate: "Translate",
@@ -724,7 +725,7 @@ function Admin() {
     [report, setReport] = useState(null);
   const request = async (body = null) => {
     const session = await getUsableSession({ required: true, validate: true });
-    const response = await fetch("/api/admin-operations", {
+    const response = await fetch(apiUrl("/api/admin-operations"), {
       method: body ? "POST" : "GET",
       headers: {
         authorization: `Bearer ${session.access_token}`,

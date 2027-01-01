@@ -26,10 +26,12 @@ export default function handler(request, response) {
     contact: Boolean(process.env.CONTACT_PUBLIC_ENABLED === '1' && process.env.RESEND_API_KEY && process.env.CONTACT_TO_EMAIL && process.env.RESEND_FROM_EMAIL && readSupabaseApiConfig().hasServerConfig),
     // Never advertise paid checkout from credential presence alone.
     billing: isBillingTestEnabled(),
-    // Manual watchlist checks remain available. The production daily schedule
-    // is enabled only after explicit consent to send each active query to the
-    // selected external research/funding source.
-    scheduled_monitoring: false,
+    // Vercel only authorizes the daily scheduler when CRON_SECRET is present.
+    // Use that same server-side guard for the public capability so the UI does
+    // not call a configured daily job "manual" (or advertise one that cannot
+    // authenticate). Each active query is sent to external research/funding
+    // sources by the scheduler.
+    scheduled_monitoring: Boolean(process.env.CRON_SECRET && readSupabaseApiConfig().hasServerConfig),
     // Do not advertise the RPC before actual production Supabase acceptance.
     // Operator enablement is a manual post-verification switch.
     institution_analytics: analyticsEnabled(),
