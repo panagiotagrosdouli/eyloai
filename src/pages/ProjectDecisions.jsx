@@ -241,7 +241,7 @@ function OwnedProjectDecisions({ id, ownerId }) {
 
   return (
     <main className="eylo-page mx-auto w-full max-w-5xl space-y-6">
-      <Link to={'/projects/' + id} className="inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={15} /> Back to {project?.title || 'project'}</Link>
+      <Link to={'/projects/' + id} className="inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={15} className="shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">Back to {project?.title || 'project'}</span></Link>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Project workspace</p><h1 className="mt-1 text-2xl font-heading font-bold text-foreground">Decision workspace</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">What you chose, why, and when to look again.</p></div>
         <button type="button" onClick={startNew} disabled={!project || loading || saving || paused || decisions.length >= 100} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"><Plus size={15} /> New decision</button>

@@ -158,7 +158,8 @@ Return project_summary, conservative, growth, aggressive, eyra_recommendation, a
               type="text"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Describe your project or startup idea..."
+              aria-label="Project or startup idea"
+            placeholder="Describe your project or startup idea..."
               className="w-full h-12 pl-11 pr-4 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40"
             />
           </div>

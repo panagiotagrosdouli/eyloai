@@ -91,6 +91,7 @@ export default function FutureMeSetup({ profile, onGoalSet, syncMessage = '' }) 
             type="text"
             value={customGoal}
             onChange={e => { setCustomGoal(e.target.value); setSelectedTemplate(null); }}
+            aria-label="Your goal"
             placeholder="e.g. I want to become a climate tech researcher and publish 5 papers..."
             className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
           />

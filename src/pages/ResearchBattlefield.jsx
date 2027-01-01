@@ -184,7 +184,8 @@ Funding records are retrieved separately from an official source. Do not generat
               type="text"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Enter a research field, technology, or topic..."
+              aria-label="Research field, technology or topic"
+            placeholder="Enter a research field, technology, or topic..."
               className="w-full h-12 pl-11 pr-4 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
             />
           </div>

@@ -1,5 +1,5 @@
 import { EyraOrb } from '@/components/brand/BrandLogo';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import {
   Sparkles, Loader2, FileText, Users,
@@ -14,62 +14,82 @@ import { searchOpenAlexWorks, searchOpenAlexAuthors } from '@/lib/eyra-api';
 export default function EyraDigitalTwin({ project }) {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [collapsed, setCollapsed] = useState(false);
+  const requestIdRef = useRef(0);
+
+  const readCache = key => {
+    try { return localStorage.getItem(key); } catch { return null; }
+  };
+
+  const writeCache = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* The scan remains usable for this visit. */ }
+  };
 
   useEffect(() => {
-    if (!project?.id) return;
+    requestIdRef.current += 1;
+    setReport(null);
+    setError('');
+    setLoading(false);
+    if (!project?.id) return undefined;
     const cacheKey = `eyra_twin_v2_${project.id}_${new Date().toDateString()}`;
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) { try { setReport(JSON.parse(cached)); return; } catch {} }
+    const cached = readCache(cacheKey);
+    if (cached) {
+      try { setReport(JSON.parse(cached)); } catch { /* Ignore a corrupt optional cache. */ }
+    }
+    return undefined;
   }, [project?.id]);
 
   const generate = async (cacheKey) => {
     if (!project) return;
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
     setLoading(true);
+    setError('');
     const key = cacheKey || `eyra_twin_v2_${project.id}_${new Date().toDateString()}`;
-
-    // Use real search query from project title + goal
-    const searchQuery = `${project.title} ${(project.goal || '').slice(0, 80)}`.trim();
-
-    // Fetch REAL data from OpenAlex
-    const [papers, researchers] = await Promise.all([
-      searchOpenAlexWorks(searchQuery, 5),
-      searchOpenAlexAuthors(searchQuery, 4),
-    ]);
-
-    const hasPapers = papers.length > 0;
-    const hasResearchers = researchers.length > 0;
-
-    if (!hasPapers && !hasResearchers) {
-      // No real data found — show honest empty state
-      const emptyReport = {
-        papers,
-        researchers,
-        highlights: [],
-        next_recommendation: `Try running a full EYRA Analysis on this project to get research insights. Make sure the project title and goal are descriptive enough for EYRA to search.`,
-        health_score: null,
-        no_data: true,
-      };
-      setReport(emptyReport);
-      localStorage.setItem(key, JSON.stringify(emptyReport));
-      setLoading(false);
-      return;
-    }
-
-    // AI analyzes REAL data only
-    const paperContext = papers.map((p, i) =>
-      `[Paper ${i + 1}] "${p.title}" by ${p.authors || 'Unknown'} (${p.year}) — ${p.cited_by_count} citations — ${p.source}`
-    ).join('\n');
-
-    const researcherContext = researchers.map((r, i) =>
-      `[Researcher ${i + 1}] ${r.name} — ${r.institution} — ${r.works_count ?? 'unknown'} works, ${r.citation_count ?? 'unknown'} citations`
-    ).join('\n');
-
-    let analysis = { highlights: [], next_recommendation: '' };
-    let aiError = '';
     try {
-      analysis = await base44.integrations.Core.InvokeLLM({
-      prompt: `You are EYRA. Analyze ONLY the real data below for this project and produce a brief intelligence summary.
+      // Use real search query from project title + goal.
+      const searchQuery = `${project.title} ${(project.goal || '').slice(0, 80)}`.trim();
+
+      // Fetch REAL data from OpenAlex.
+      const [papers, researchers] = await Promise.all([
+        searchOpenAlexWorks(searchQuery, 5),
+        searchOpenAlexAuthors(searchQuery, 4),
+      ]);
+      if (requestId !== requestIdRef.current) return;
+
+      const hasPapers = papers.length > 0;
+      const hasResearchers = researchers.length > 0;
+
+      if (!hasPapers && !hasResearchers) {
+        // No real data found — show honest empty state.
+        const emptyReport = {
+          papers,
+          researchers,
+          highlights: [],
+          next_recommendation: 'Try running a full EYRA Analysis on this project to get research insights. Make sure the project title and goal are descriptive enough for EYRA to search.',
+          health_score: null,
+          no_data: true,
+        };
+        setReport(emptyReport);
+        writeCache(key, emptyReport);
+        return;
+      }
+
+      // AI analyzes REAL data only.
+      const paperContext = papers.map((p, i) =>
+        `[Paper ${i + 1}] "${p.title}" by ${p.authors || 'Unknown'} (${p.year}) — ${p.cited_by_count} citations — ${p.source}`
+      ).join('\n');
+
+      const researcherContext = researchers.map((r, i) =>
+        `[Researcher ${i + 1}] ${r.name} — ${r.institution} — ${r.works_count ?? 'unknown'} works, ${r.citation_count ?? 'unknown'} citations`
+      ).join('\n');
+
+      let analysis = { highlights: [], next_recommendation: '' };
+      let aiError = '';
+      try {
+        analysis = await base44.integrations.Core.InvokeLLM({
+        prompt: `You are EYRA. Analyze ONLY the real data below for this project and produce a brief intelligence summary.
 
 Project: "${project.title}"
 Goal: "${project.goal || ''}"
@@ -91,29 +111,36 @@ Do NOT invent papers, researcher names, or statistics not in the data above.`,
           highlights: { type: 'array', items: { type: 'string' } },
           next_recommendation: { type: 'string' },
         },
-      },
-      });
-    } catch (error) {
-      aiError = error instanceof Error ? error.message : 'EYRA analysis unavailable';
+        },
+        });
+      } catch (analysisError) {
+        aiError = analysisError instanceof Error ? analysisError.message : 'EYRA analysis unavailable';
+      }
+
+      if (requestId !== requestIdRef.current) return;
+      const result = {
+        papers,
+        researchers,
+        highlights: analysis.highlights || [],
+        next_recommendation: analysis.next_recommendation || '',
+        ai_error: aiError,
+        no_data: false,
+      };
+
+      setReport(result);
+      writeCache(key, result);
+    } catch (scanError) {
+      if (requestId !== requestIdRef.current) return;
+      setReport(null);
+      setError(scanError instanceof Error ? scanError.message : 'EYRA could not scan this project.');
+    } finally {
+      if (requestId === requestIdRef.current) setLoading(false);
     }
-
-    const result = {
-      papers,
-      researchers,
-      highlights: analysis.highlights || [],
-      next_recommendation: analysis.next_recommendation || '',
-      ai_error: aiError,
-      no_data: false,
-    };
-
-    setReport(result);
-    localStorage.setItem(key, JSON.stringify(result));
-    setLoading(false);
   };
 
   const refresh = () => {
     const key = `eyra_twin_v2_${project.id}_${new Date().toDateString()}`;
-    localStorage.removeItem(key);
+    try { localStorage.removeItem(key); } catch { /* The new scan can still run without cache access. */ }
     setReport(null);
     generate(key);
   };
@@ -163,7 +190,8 @@ Do NOT invent papers, researcher names, or statistics not in the data above.`,
           {!report && !loading && (
             <div className="rounded-xl border border-dashed border-border p-5 text-center">
               <p className="text-xs leading-5 text-muted-foreground">Run an on-demand scan of OpenAlex for papers and researchers related to this project.</p>
-              <button type="button" onClick={() => generate()} className="mt-3 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">Scan project sources</button>
+              {error && <p role="alert" className="mt-3 text-xs leading-5 text-destructive">The scan failed: {error}</p>}
+              <button type="button" onClick={() => generate()} className="mt-3 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">{error ? 'Retry scan' : 'Scan project sources'}</button>
             </div>
           )}
 

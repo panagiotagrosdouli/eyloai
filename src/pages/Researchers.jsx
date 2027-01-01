@@ -375,6 +375,7 @@ Kind regards,
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
+            aria-label="Describe the researcher you need"
             placeholder="Describe the researcher you need — no keywords required…"
             className="min-h-12 w-full rounded-xl border border-border bg-background pl-11 pr-14 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/40"
           />

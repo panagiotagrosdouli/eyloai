@@ -248,6 +248,7 @@ Return one result for every supplied id. Do not add programs or change factual f
               value={manualQuery}
               onChange={e => setManualQuery(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && findChallenges(manualQuery)}
+              aria-label="Search challenges"
               placeholder={`Search by topic, field, or technology...`}
               className="w-full h-11 pl-10 pr-4 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
             />
@@ -267,7 +268,7 @@ Return one result for every supplied id. Do not add programs or change factual f
           <div className="mt-3 flex flex-wrap gap-2">
             {profile.activeProjects?.slice(0, 3).map(p => (
               <button key={p.id} onClick={() => findChallenges(p.goal)}
-                className="px-3 py-1.5 rounded-full border border-primary/25 bg-primary/5 text-xs text-primary hover:bg-primary/10 transition-colors">
+                className="px-3 py-1.5 rounded-full border border-primary/25 bg-primary/5 text-left text-xs text-primary hover:bg-primary/10 transition-colors [overflow-wrap:anywhere]">
                 Match for: {p.title}
               </button>
             ))}
