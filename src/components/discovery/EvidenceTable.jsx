@@ -3,7 +3,6 @@ import { ChevronDown, Download } from 'lucide-react';
 import { fetchMissingAbstracts } from '@/lib/eyra-api';
 import { normalizeDoi } from '@/lib/citation-verification.mjs';
 import { designCounts, evidenceCsv, evidenceRows } from '@/lib/evidence-snapshot.mjs';
-import SourceTrace from '@/components/discovery/SourceTrace';
 import './evidence-table.css';
 
 const FIRST_ROWS = 8;
@@ -82,7 +81,7 @@ export default function EvidenceTable({ papers, query = '' }) {
                   <td data-label="Sample">{sample ? sample.value : missing}</td>
                   <td data-label="Finding">
                     {finding ? <q>{finding.quote}</q> : missing}
-                    {(found || sample || finding) && (
+                    {(found || sample) && (
                       <button type="button" aria-expanded={expanded} aria-controls={expanded ? `${id}-${index}` : undefined} onClick={() => setOpen(expanded ? '' : key)}>
                         Where this comes from <ChevronDown size={16} aria-hidden="true" />
                       </button>
@@ -92,8 +91,11 @@ export default function EvidenceTable({ papers, query = '' }) {
                 {expanded && (
                   <tr id={`${id}-${index}`} className="is-source">
                     <td colSpan={4}>
-                      <SourceTrace summary={paper.summary} snapshot={{ design: found, sample, finding }} />
-                      {paper.summary_source === 'Europe PMC' && <p>Abstract from Europe PMC</p>}
+                      <dl>
+                        {found && <div><dt>Design: {found.value}</dt><dd>{found.quote}</dd></div>}
+                        {paper.summary_source === 'Europe PMC' && <div><dt>Abstract</dt><dd>From Europe PMC</dd></div>}
+                        {sample && <div><dt>Sample: {sample.value}</dt><dd>{sample.quote}</dd></div>}
+                      </dl>
                     </td>
                   </tr>
                 )}

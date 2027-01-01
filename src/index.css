@@ -714,6 +714,8 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 .eyra-command-header { background: hsl(var(--card) / 0.92) !important; }
 .eyra-welcome-flow { justify-content: flex-start; }
 .eyra-welcome { padding-top: clamp(1.5rem, 5vh, 3.5rem); }
+.eyra-welcome > :first-child { color: hsl(237 72% 62%); background: linear-gradient(145deg, hsl(243 82% 95%), hsl(207 86% 94%)); }
+:root.dark .eyra-welcome > :first-child { color: hsl(224 90% 82%); background: linear-gradient(145deg, hsl(239 49% 25%), hsl(211 58% 20%)); }
 .eyra-command-dialog [aria-label='EYRA research lens'] button[data-eyra-mode='research'][aria-pressed='true'] { color: hsl(222 69% 52%); }
 .eyra-command-dialog [aria-label='EYRA research lens'] button[data-eyra-mode='strategy'][aria-pressed='true'] { color: hsl(255 60% 57%); }
 .eyra-command-dialog [aria-label='EYRA research lens'] button[data-eyra-mode='funding'][aria-pressed='true'] { color: hsl(154 48% 37%); }

@@ -62,32 +62,3 @@
 
 /* The public page's blue leads every action and selection on light pages. */
 :root.light:not(.a11y-high-contrast) .eylo-app-canvas .premium-main > :not(.calm-home, .eylo-breadcrumb-bar, .thread-bar) { --primary: 219 83% 46%; --ring: 219 83% 46%; }
-
-/* Work first: trail and thread share one line, and the page name sits in the same navy
-   band, so the first record of a page is on screen without scrolling. */
-@media (min-width: 64rem) {
-  .eylo-app-canvas .premium-main { position: relative; }
-  .eylo-app-canvas.eylo-editorial-shell .premium-main > .eylo-breadcrumb-bar { height: 3.25rem; flex-wrap: nowrap; padding-block: 0; }
-  .eylo-app-canvas .premium-main:has(> .thread-bar) > .eylo-breadcrumb-bar { padding-right: 38rem; }
-  .eylo-app-canvas .premium-main:has(> .thread-bar) > .eylo-breadcrumb-bar nav { overflow: hidden; white-space: nowrap; }
-  .eylo-app-canvas.eylo-editorial-shell .premium-main > .thread-bar { position: absolute; z-index: 2; top: 0; right: max(0px, calc((100% - 92rem) / 2)); height: 3.25rem; margin: 0; padding-block: 0; background: none; box-shadow: none; clip-path: none; }
-}
-@media (min-width: 64rem) and (max-width: 79.99rem) { .eylo-app-canvas .premium-main > .thread-bar { display: none; } .eylo-app-canvas .premium-main:has(> .thread-bar) > .eylo-breadcrumb-bar { padding-right: 2rem; } }
-.eylo-app-canvas.eylo-editorial-shell.eylo-premium-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) {
-  margin-bottom: 1.5rem; padding: 0 0 1.5rem !important; overflow: visible;
-  background: #0a1a3d !important; border: 0 !important; border-radius: 0 !important;
-  box-shadow: 0 0 0 100vmax #0a1a3d !important; clip-path: inset(-6rem -100vmax 0);
-}
-.eylo-app-canvas.eylo-editorial-shell.eylo-premium-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) h1 { font-size: clamp(1.85rem, 3vw, 2.6rem) !important; }
-.eylo-app-canvas.eylo-editorial-shell .premium-main > :not(.calm-home, .premium-project-detail):has(> :first-child:is(header, .eylo-tools-hero)) { padding-top: .75rem; }
-
-/* Library toolbar */
-.library-toolbar { display: grid; gap: .75rem 1.25rem; margin-bottom: 1.5rem; }
-.library-scope { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
-.library-scope label { display: grid; flex: 1 1 14rem; gap: .3rem; font-size: .875rem; font-weight: 600; }
-.library-tabs { display: flex; max-width: 100%; gap: .25rem; overflow-x: auto; border-bottom: 1px solid hsl(var(--border)); }
-.library-export { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; }
-@media (min-width: 48rem) {
-  .library-toolbar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: end; }
-  .library-search { order: 1; } .library-scope { order: 2; } .library-tabs { order: 3; grid-column: 1 / -1; }
-}
