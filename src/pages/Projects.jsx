@@ -502,7 +502,7 @@ function OwnedProjects({ user }) {
             <div className="w-8 h-8 rounded-lg overflow-hidden bg-white flex-shrink-0">
               <EyraOrb className="w-full h-full" decorative={false} />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-semibold text-foreground mb-1">EYRA tip</p>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Open your project and run <span className="text-primary font-medium">EYRA Analysis</span> to get research gaps, collaborator recommendations, funding keywords, and a strategic roadmap.
@@ -510,7 +510,7 @@ function OwnedProjects({ user }) {
               {projects[0] && (
                 <Link to={`/projects/${projects[0].id}`}
                   className="inline-flex items-center gap-1 mt-2 text-xs text-primary font-medium hover:underline">
-                  Go to {projects[0].title} <ArrowRight size={11} />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">Go to {projects[0].title}</span> <ArrowRight size={11} className="shrink-0" />
                 </Link>
               )}
             </div>

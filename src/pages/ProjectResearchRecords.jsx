@@ -82,7 +82,7 @@ function Workspace({ id, kind, ownerId }) {
   };
   const deadlines = project && !loading ? researchDeadlineInventory(kind, project) : null;
   return <main className="eylo-page mx-auto max-w-5xl space-y-5">
-    <Link to={`/projects/${id}`} onClick={event => { if (!discard()) event.preventDefault(); }} className="inline-flex min-h-11 items-center text-sm text-primary">Back to {project?.title || 'project'}</Link>
+    <Link to={`/projects/${id}`} onClick={event => { if (!discard()) event.preventDefault(); }} className="inline-flex min-h-11 items-center text-sm text-primary"><span className="min-w-0 [overflow-wrap:anywhere]">Back to {project?.title || 'project'}</span></Link>
     <header><p className="text-xs uppercase tracking-wider text-primary">EYLO project workspace</p><h1 className="mt-2 text-2xl font-bold">{config.title}</h1><p className="mt-2 text-sm text-muted-foreground">{config.description}</p><p className="mt-2 text-xs text-muted-foreground">Private project records. Source links are supplied by you and are not independently verified. Do not store participant identifiers or sensitive participant data here.</p></header>
     {loading && <p role="status" aria-live="polite">Loading project records…</p>}
     {error && <div role="alert" className="rounded-xl border border-destructive p-4 text-sm">{error}</div>}

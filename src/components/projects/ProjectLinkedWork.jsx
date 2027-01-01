@@ -29,7 +29,7 @@ export default function ProjectLinkedWork({ projectId, ownerId }) {
       {KINDS.map(kind => {
         const rows = state[kind.id];
         return (
-          <section key={kind.id} aria-labelledby={`linked-${kind.id}`}>
+          <section key={kind.id} className="min-w-0" aria-labelledby={`linked-${kind.id}`}>
             <div className="flex items-baseline justify-between gap-3 border-b-2 border-foreground pb-2">
               <h3 id={`linked-${kind.id}`} className="text-lg font-semibold">{kind.title}</h3>
               <Link to={kind.id === 'notes' ? kind.add + encodeURIComponent(projectId) : kind.add} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-4">{kind.action}</Link>
@@ -42,7 +42,7 @@ export default function ProjectLinkedWork({ projectId, ownerId }) {
                 {rows.map(row => (
                   <li key={row.id} className="border-b border-border">
                     <Link to={kind.to + encodeURIComponent(row.id)} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 py-2 hover:underline">
-                      <span className="min-w-0 break-words font-medium">{row.title || kind.untitled}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere] font-medium">{row.title || kind.untitled}</span>
                       <span className="text-sm text-muted-foreground">{kind.detail(row)}</span>
                     </Link>
                   </li>

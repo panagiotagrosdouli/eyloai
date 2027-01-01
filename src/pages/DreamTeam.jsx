@@ -333,7 +333,8 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
                 setQuery(e.target.value);
                 setSelectedProjectId('');
               }}
-              placeholder="Describe your research question, laboratory or project..."
+              aria-label="Research question, laboratory or project"
+            placeholder="Describe your research question, laboratory or project..."
               className="w-full h-12 pl-11 pr-4 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
             />
           </div>

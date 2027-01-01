@@ -4,6 +4,8 @@ const STOP_WORDS = new Set([
   'with', 'και', 'των', 'την', 'της', 'τον', 'του', 'στο', 'στη', 'στις', 'στα', 'απο', 'για', 'ειναι', 'που',
 ]);
 
+export const MAX_CLAIM_SOURCES = 12;
+
 export function normalizeClaimText(value) {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 2000) : '';
 }
@@ -95,7 +97,7 @@ export function inspectScientificClaim(claim, sources = []) {
   }
 
   const claimTokens = tokens(text);
-  const evidence = sources.filter(source => source && typeof source === 'object').slice(0, 12).map(source => {
+  const evidence = sources.filter(source => source && typeof source === 'object').slice(0, MAX_CLAIM_SOURCES).map(source => {
     const fullText = sourceText(source);
     const score = overlap(claimTokens, tokens(fullText));
     const quality = evidenceQuality(source);

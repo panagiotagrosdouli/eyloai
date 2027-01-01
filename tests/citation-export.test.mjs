@@ -245,3 +245,12 @@ test('structured author metadata preserves given and family names and ignores ma
   assert.match(toRIS([paper]), /AU  - Ada Lovelace\r\nAU  - Grace Hopper/);
   assert.doesNotMatch(toBibTeX([{ title: 'Paper', authors: {} }]), /author = /);
 });
+
+
+test('citation exports tolerate missing collections and malformed records', () => {
+  for (const exportRecords of [toBibTeX, toRIS]) {
+    for (const invalid of [null, undefined, {}, 'invalid']) assert.equal(exportRecords(invalid), '');
+    const paper = { title: 'Valid paper' };
+    assert.equal(exportRecords([null, false, [], 'invalid', paper]), exportRecords([paper]));
+  }
+});

@@ -133,8 +133,11 @@ const yearValue = value => {
   return /^\d{4}$/.test(year) ? year : '';
 };
 
+const validRecords = papers => Array.isArray(papers)
+  ? papers.filter(paper => paper && typeof paper === 'object' && !Array.isArray(paper)) : [];
+
 export function toBibTeX(papers) {
-  return papers.map((paper, index) => {
+  return validRecords(papers).map((paper, index) => {
     const kind = exportRecordKind(paper);
     const fields = [['title', paper.title], ['author', authorList(paper.authors).join(' and ')],
       [kind === 'article' ? 'journal' : 'booktitle', containerFor(paper, kind)], ['volume', paper.volume], ['number', firstNonempty(paper.issue, paper.number)],
@@ -147,7 +150,7 @@ export function toBibTeX(papers) {
   }).join('\n\n');
 }
 export function toRIS(papers) {
-  return papers.map(paper => {
+  return validRecords(papers).map(paper => {
     const kind = exportRecordKind(paper);
     const lines = ['TY  - ' + (RIS_TYPES.get(kind) || 'GEN')];
     const add = (tag, value) => { if (value) lines.push(tag + '  - ' + escapeRis(value)); };

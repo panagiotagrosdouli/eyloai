@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Save } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { inspectScientificClaim, verifyScientificClaimSave } from '@/lib/scientific-claim-inspector.mjs';
+import { MAX_CLAIM_SOURCES, inspectScientificClaim, verifyScientificClaimSave } from '@/lib/scientific-claim-inspector.mjs';
 
 export default function ScientificClaimInspector({ project, ownerId, papers = [], onSaved }) {
   const initial = project?.claim_inspector && typeof project.claim_inspector === 'object' ? project.claim_inspector : null;
@@ -25,7 +25,9 @@ export default function ScientificClaimInspector({ project, ownerId, papers = []
     full_text_available: paper.full_text_available,
   })), [papers]);
 
-  const selected = sources.filter(source => selectedIds.has(source.id));
+  // The inspection reads a limited number of sources; never record one it skipped.
+  const selected = sources.filter(source => selectedIds.has(source.id)).slice(0, MAX_CLAIM_SOURCES);
+  const selectionFull = selected.length >= MAX_CLAIM_SOURCES;
   const reportCurrent = Boolean(report?.ok && report.claim === claim.replace(/\s+/g, ' ').trim().slice(0, 2000)
     && JSON.stringify(report.evidence_ids || []) === JSON.stringify(selected.map(source => source.id)));
 
@@ -65,11 +67,11 @@ export default function ScientificClaimInspector({ project, ownerId, papers = []
       <label className="mt-4 block text-sm font-medium" htmlFor="claim-inspector-text">Draft claim</label>
       <textarea id="claim-inspector-text" value={claim} disabled={saving} onChange={event => { setClaim(event.target.value); setReport(null); }} maxLength={2000} rows={3} className="mt-2 w-full rounded-lg border border-border bg-background p-3 text-sm" />
       <fieldset className="mt-4">
-        <legend className="text-sm font-medium">Selected sources</legend>
+        <legend className="text-sm font-medium">Selected sources (up to {MAX_CLAIM_SOURCES})</legend>
         <div className="mt-2 max-h-44 space-y-2 overflow-auto">
           {sources.map(source => (
             <label key={source.id} className="flex min-h-10 items-start gap-2 rounded-lg border border-border p-2 text-sm">
-              <input type="checkbox" disabled={saving} checked={selectedIds.has(source.id)} onChange={() => { toggle(source.id); setReport(null); }} className="mt-1 size-4" />
+              <input type="checkbox" disabled={saving || (selectionFull && !selected.includes(source))} checked={selected.includes(source)} onChange={() => { toggle(source.id); setReport(null); }} className="mt-1 size-4" />
               <span>{source.title || 'Untitled source'}</span>
             </label>
           ))}
