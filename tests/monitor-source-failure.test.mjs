@@ -156,6 +156,7 @@ const crossrefWork = {
 test('a refused OpenAlex check uses recent Crossref records', async () => {
   const db = mockDatabase(() => sourceResponse({ error: 'rate limited' }, 429), {
     crossref: () => sourceResponse({ message: { items: [
+      { ...crossrefWork, DOI: '10.1234/board', title: ['Editorial Board'] },
       { DOI: '10.1234/old', title: ['Registered late'], published: { 'date-parts': [[2016]] } }, crossrefWork,
     ] } }),
   });
@@ -189,4 +190,40 @@ test('the check still fails when both paper sources fail', async () => {
   assert.equal(reply.statusCode, 503);
   assert.equal(db.discoveryWrites, 0);
   assert.equal(db.writes[0].lastCheckStatus, 'failed');
+});
+
+test('an unusable OpenAlex success response also uses Crossref', async () => {
+  for (const payload of [{ error: 'maintenance' }, { results: [{ id: null }] }]) {
+    const db = mockDatabase(() => sourceResponse(payload), {
+      crossref: () => sourceResponse({ message: { items: [crossrefWork] } }),
+    });
+    const reply = await run();
+    assert.equal(reply.statusCode, 200);
+    assert.equal(db.discoveryWrites, 1);
+    assert.equal(db.writes[0].lastCheckStatus, 'success');
+  }
+});
+
+test('a failed check logs why without upstream text', async t => {
+  const logged = t.mock.method(console, 'error', () => {});
+  mockDatabase(() => sourceResponse({ error: 'secret upstream text' }), { crossref: () => sourceResponse({}, 500) });
+  await run();
+  const details = logged.mock.calls.find(call => call.arguments[0] === 'Watchlist monitoring failed').arguments[1];
+  assert.equal(details.reason, 'MONITOR_INVALID_RESULT_STRUCTURE');
+  assert.doesNotMatch(JSON.stringify(logged.mock.calls.map(call => call.arguments)), /secret upstream text/);
+});
+
+test('paper checks ask OpenAlex for relevant works with real recent dates', async () => {
+  mockDatabase(() => sourceResponse({ results: [] }));
+  const mocked = globalThis.fetch;
+  let query;
+  globalThis.fetch = (url, options) => {
+    if (String(url).includes('api.openalex.org')) query = new URL(url).searchParams;
+    return mocked(url, options);
+  };
+  await run();
+  assert.equal(query.get('sort'), 'relevance_score:desc');
+  const [, from, to] = query.get('filter').match(/^from_publication_date:([\d-]{10}),to_publication_date:([\d-]{10})$/);
+  assert.equal(Date.parse(to) - Date.parse(from), 30 * 86_400_000);
+  assert.ok(Date.parse(to) <= Date.now());
 });

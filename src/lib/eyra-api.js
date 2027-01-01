@@ -135,7 +135,9 @@ function isScholarlyOpenAlexWork(work) {
 export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance', strictOptions = {}) {
   try {
     const sortValue = sort === 'recent' ? 'publication_date:desc' : 'relevance_score:desc';
-    const directUrl = `${OPENALEX_BASE}/works?search=${encodeURIComponent(query)}&per_page=${limit}&page=${strictOptions.page || 1}&sort=${sortValue}${strictOptions.since ? `&filter=${recentWorksFilter(strictOptions.since)}` : ''}${OPENALEX_CONTACT}`;
+    const dateFilter = strictOptions.since ? recentWorksFilter(strictOptions.since)
+      : sort === 'recent' ? `to_publication_date:${new Date().toISOString().slice(0, 10)}` : '';
+    const directUrl = `${OPENALEX_BASE}/works?search=${encodeURIComponent(query)}&per_page=${limit}&page=${strictOptions.page || 1}&sort=${sortValue}${dateFilter ? `&filter=${dateFilter}` : ''}${OPENALEX_CONTACT}`;
     const res = await fetchResearchSource('openalex_works', query, limit, sort, directUrl, strictOptions);
     if (!res.ok) throw new Error(`OpenAlex request failed: ${res.status}`);
     const data = await res.json();

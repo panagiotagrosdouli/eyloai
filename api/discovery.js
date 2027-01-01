@@ -106,6 +106,8 @@ function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', 
       sort: sort === 'recent' ? 'publication_date:desc' : 'relevance_score:desc',
     });
     if (since) params.set('filter', `from_publication_date:${since},to_publication_date:${new Date().toISOString().slice(0, 10)}`);
+    // OpenAlex holds placeholder dates years ahead, which would come first.
+    else if (sort === 'recent') params.set('filter', `to_publication_date:${new Date().toISOString().slice(0, 10)}`);
     authorizeOpenAlex(params);
     return `https://api.openalex.org/works?${params}`;
   }

@@ -2,13 +2,16 @@ import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 import { monitorWatchlistsQuery } from '../src/lib/monitor-scheduling.mjs';
 import {
-  readMonitorProviderRecords, boundedOpenAlexAbstract,
+  readMonitorProviderRecords, boundedOpenAlexAbstract, MonitorProviderResponseError,
 } from '../supabase/functions/_shared/monitor-provider-response.mjs';
 import { runDailyBriefings } from '../server/daily-briefing.mjs';
 
 const OPENALEX_URL = 'https://api.openalex.org/works';
 const CROSSREF_URL = 'https://api.crossref.org/works';
-const CROSSREF_WINDOW_DAYS = 90;
+const PAPER_WINDOW_DAYS = 30;
+const DAY_MS = 86_400_000;
+// Journal housekeeping that Crossref registers as articles.
+const NOT_A_PAPER = /^(editorial board|front matter|back matter|issue information|table of contents|corrections?|corrigendum|erratum)\b/i;
 const GRANTS_URL = 'https://api.grants.gov/v1/api/search2';
 
 function supabaseServerKey() {
@@ -64,6 +67,8 @@ function researchContactEmail() {
   ).trim();
 }
 
+const isoDay = time => new Date(time).toISOString().slice(0, 10);
+
 const plainText = value => String(value || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
 function crossrefDate(value) {
@@ -77,11 +82,11 @@ function crossrefDate(value) {
 // date filter also matches old works. A publisher can register old issues late,
 // so check the publication year too.
 async function searchCrossref(query) {
-  const since = new Date(Date.now() - CROSSREF_WINDOW_DAYS * 86_400_000);
+  const since = new Date(Date.now() - PAPER_WINDOW_DAYS * DAY_MS);
   const params = new URLSearchParams({
     'query.bibliographic': query,
     rows: '5',
-    filter: `from-created-date:${since.toISOString().slice(0, 10)},type:journal-article`,
+    filter: `from-created-date:${isoDay(since.getTime())},type:journal-article`,
     select: 'DOI,title,abstract,published,container-title',
   });
   const email = researchContactEmail();
@@ -89,7 +94,8 @@ async function searchCrossref(query) {
   const response = await fetchResearchProvider(`${CROSSREF_URL}?${params}`);
   if (!response.ok) throw Object.assign(new Error('Crossref request failed.'), { status: response.status });
   const works = await readMonitorProviderRecords(response, 'crossref');
-  return works.filter(work => Number(crossrefDate(work.published).slice(0, 4)) >= since.getUTCFullYear()).map(work => {
+  return works.filter(work => Number(crossrefDate(work.published).slice(0, 4)) >= since.getUTCFullYear()
+    && !NOT_A_PAPER.test(plainText(work.title?.[0]))).map(work => {
     const url = `https://doi.org/${work.DOI.toLowerCase()}`;
     return {
       external_id: url,
@@ -112,7 +118,9 @@ async function searchPapers(query) {
     return await searchOpenAlex(query);
   } catch (error) {
     const unavailable = error?.status === 429 || error?.status >= 500
-      || error?.name === 'TimeoutError' || error instanceof TypeError;
+      || error?.name === 'TimeoutError' || error instanceof TypeError
+      // A 200 response can still carry an unusable body.
+      || error instanceof MonitorProviderResponseError;
     if (!unavailable) throw error;
     try {
       return await searchCrossref(query);
@@ -130,7 +138,10 @@ async function searchOpenAlex(query) {
   const params = new URLSearchParams({
     search: query,
     per_page: '5',
-    sort: 'publication_date:desc',
+    // Sorting by date alone returns placeholder dates years ahead, so every
+    // check would see the same unrelated works.
+    sort: 'relevance_score:desc',
+    filter: `from_publication_date:${isoDay(Date.now() - PAPER_WINDOW_DAYS * DAY_MS)},to_publication_date:${isoDay(Date.now())}`,
   });
   const contactEmail = researchContactEmail();
   if (contactEmail) params.set('mailto', contactEmail);
@@ -316,6 +327,8 @@ export default async function handler(request, response) {
         console.error('Watchlist monitoring failed', {
           watchlistId: row.id,
           status: result.reason?.status || null,
+          // Our own fixed code or the error class; never upstream text.
+          reason: result.reason?.code || result.reason?.name || null,
         });
         // Persist failure state for the next scheduler run and the owner UI.
         // Never store upstream exception text, which may include sensitive URLs.
