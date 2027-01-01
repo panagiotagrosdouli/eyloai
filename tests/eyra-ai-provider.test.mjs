@@ -188,3 +188,16 @@ test('only OVHcloud limits are treated as rate limits without a quota', async ()
   assert.equal(providerLimitsAreRateOnly(gateway('https://api.groq.com/openai/v1')), false);
   assert.equal(providerLimitsAreRateOnly({ provider: 'openai' }), false);
 });
+
+test('a Groq key alone selects Groq over the configured keyless gateway', () => {
+  const env = {
+    EYRA_AI_PROVIDER: 'gateway', GROQ_API_KEY: ' groq-fixture ',
+    AI_GATEWAY_BASE_URL: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', AI_GATEWAY_MODEL: 'gpt-oss-120b',
+  };
+  const provider = resolveEyraAiProvider(env);
+  assert.equal(provider.baseUrl, 'https://api.groq.com/openai/v1');
+  assert.equal(provider.model, 'openai/gpt-oss-120b');
+  assert.equal(provider.apiKey, 'groq-fixture');
+  assert.match(resolveEyraAiProvider({ ...env, GROQ_API_KEY: ' ' }).baseUrl, /ovh\.net/);
+  assert.deepEqual(resolveEyraAiProvider({ GROQ_API_KEY: 'groq-fixture' }), { provider: 'none' });
+});
