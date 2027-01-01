@@ -9,6 +9,7 @@ import { Plus, Calendar, Clock, Loader2, Search, Video } from 'lucide-react';
 import moment from 'moment';
 import { useSearchParams } from 'react-router-dom';
 import { upcomingMeetingPlans, parseMeetingDate } from '@/lib/meeting-plans.mjs';
+import { apiUrl } from '@/lib/api-url';
 import { getUsableSession } from '@/lib/supabaseClient';
 
 const TABS = ['Upcoming', 'Past', 'All'];
@@ -56,7 +57,7 @@ function PrivateMeetings({ ownerId }) {
       try {
         const session = await getUsableSession({ required: true, validate: true });
         if (!active || session.user.id !== ownerId) throw new Error('Your account changed.');
-        const response = await fetch('/api/meeting-room', {
+        const response = await fetch(apiUrl('/api/meeting-room'), {
           method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
           body: JSON.stringify({ action: 'accept-invite', meetingId: inviteMeetingId, inviteToken }),
         });
@@ -79,7 +80,7 @@ function PrivateMeetings({ ownerId }) {
       try {
         const session = await getUsableSession({ required: true, validate: true });
         if (!active || session.user.id !== ownerId) throw new Error('Your account changed.');
-        const response = await fetch('/api/meeting-room', {
+        const response = await fetch(apiUrl('/api/meeting-room'), {
           method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
           body: JSON.stringify({ action: 'info', meetingId: inviteMeetingId }),
         });

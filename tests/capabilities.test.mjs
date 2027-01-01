@@ -10,7 +10,7 @@ const keys = [
   'EYLO_ENVIRONMENT', 'EYLO_BILLING_TEST_ENABLED', 'EYLO_STAGING_SUPABASE_REF', 'EYLO_STAGING_CONFIRMED_REF',
   'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
   'VITE_SUPABASE_URL', 'SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEY',
-  'EYLO_ANALYTICS_ENABLED',
+  'EYLO_ANALYTICS_ENABLED', 'CRON_SECRET', 'VERCEL_ENV', 'SUPABASE_URL',
 ];
 const snapshot = Object.fromEntries(keys.map(key => [key, process.env[key]]));
 afterEach(() => {
@@ -158,4 +158,25 @@ test('institution analytics stays disabled unless explicitly enabled after verif
   const enabled = response();
   handler({ method: 'GET' }, enabled);
   assert.equal(enabled.body.institution_analytics, true);
+});
+
+test('daily watchlist checks are reported only where the production cron can run', () => {
+  clearKeys();
+  const monitoring = () => {
+    const res = response();
+    handler({ method: 'GET' }, res);
+    return res.body.scheduled_monitoring;
+  };
+  process.env.VITE_SUPABASE_URL = 'https://kbzjngpzxpniaumlupaa.supabase.co';
+  process.env.VITE_SUPABASE_ANON_KEY = 'public';
+  process.env.SUPABASE_SECRET_KEY = 'server';
+  process.env.VERCEL_ENV = 'production';
+  assert.equal(monitoring(), false, 'the cron handler refuses requests without its secret');
+  process.env.CRON_SECRET = 'cron';
+  assert.equal(monitoring(), true);
+  delete process.env.SUPABASE_SECRET_KEY;
+  assert.equal(monitoring(), false);
+  process.env.SUPABASE_SECRET_KEY = 'server';
+  process.env.VERCEL_ENV = 'development';
+  assert.equal(monitoring(), false, 'Vercel runs crons only on production');
 });
