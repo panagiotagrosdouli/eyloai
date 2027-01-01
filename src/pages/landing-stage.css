@@ -21,8 +21,6 @@
 .premium-landing .hero-link { display: inline-flex; min-height: 2.75rem; align-items: center; text-decoration: underline; text-underline-offset: 5px; text-decoration-color: #5774b5; }
 .premium-landing .hero-link:hover { text-decoration-color: currentColor; }
 
-.premium-landing .walkthrough .premium-landing-preview { max-width: 62rem; margin-inline: auto; }
-
 /* EYRA: its own stage, readable in both themes. */
 .premium-landing #how-it-works { padding: 0; }
 .premium-landing #how-it-works > div {
@@ -45,3 +43,20 @@
   .premium-landing .stage-search input { flex: none; width: 100%; }
 }
 .premium-landing main > section.stage-hero.overflow-hidden { padding-block: 0; }
+
+/* The reader: a sheet of paper and three highlighter pens. */
+.premium-landing .reader h2 { max-width: 18ch; font-size: clamp(2.25rem, 4.5vw, 4rem); font-weight: 750; letter-spacing: -.03em; line-height: 1.02; }
+.reader-lead { max-width: 62ch; margin-top: 1.25rem; font-size: 1.125rem; line-height: 1.65; color: var(--company-muted); }
+.reader-sheet { margin-top: 2.5rem; padding: clamp(1.25rem, 4vw, 3.25rem); background: #fff; border-top: .5rem solid #0a1a3d; }
+:root.dark .reader-sheet { background: #142638; border-color: #24aaf3; }
+.reader-label { margin-bottom: 1.5rem; color: var(--company-muted); }
+.reader-try { display: grid; gap: .6rem; margin-top: 2rem; max-width: 52rem; }
+.reader-try label { font-weight: 650; }
+.reader-try textarea { width: 100%; padding: .8rem 1rem; border: 1px solid var(--company-border); font-size: 1rem; line-height: 1.5; resize: vertical; }
+.reader-try > div { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+.reader-try button { min-height: 2.9rem; font-weight: 600; }
+.reader-try .company-primary { padding-inline: 1.4rem; }
+.reader-try .company-primary:disabled { opacity: .5; cursor: not-allowed; }
+.reader-try .reader-reset { text-decoration: underline; text-underline-offset: 4px; }
+.reader-try p { color: var(--company-muted); font-size: .9375rem; }
+.premium-landing main > section:not(.stage-hero, #how-it-works) { padding-block: clamp(2.5rem, 4vw, 4rem); }

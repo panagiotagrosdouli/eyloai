@@ -924,7 +924,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
                   <span>{contextStatus === 'ready' ? 'Workspace context available' : contextStatus === 'loading' ? 'Preparing workspace context…' : 'Sources are linked when retrieved'}</span>
                 </p>
                 <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-primary/80">
-                  {ownerFirstName ? `${ownerFirstName}'s private EYLO workspace` : 'Your private EYLO workspace'}
+                  Private to you
                 </p>
               </div>
             </div>
@@ -1023,13 +1023,11 @@ The server confirmed the approved action and returned a record ID. Check the wor
             <div key={transcriptRevision} className={`mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 ${messages.length === 1 ? 'eyra-welcome-flow' : ''}`}>
               {messages.map((msg, index) => msg.welcome ? (messages.length === 1 ? (
                   <section key={`${msg.timestamp}-${index}`} aria-label="Start a conversation with EYRA" className="eyra-welcome relative premium-eyra-welcome mx-auto w-full max-w-[740px] px-1 py-3 sm:px-5 sm:py-5">
-                  <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-xl font-bold text-primary" aria-hidden="true">✦</div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">EYRA / RESEARCH INTELLIGENCE</p>
-                  <h3 className="mt-2 max-w-2xl text-2xl font-semibold leading-snug tracking-tight text-foreground sm:text-3xl">
+                  <h3 className="max-w-2xl text-2xl font-semibold leading-snug tracking-tight text-foreground sm:text-3xl">
                     Where should we begin?
                   </h3>
                   <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
-                    Ask a question, review evidence or turn a direction into a next step.
+                    Ask a question, or pick one to start. Answers that use retrieved papers link to them.
                   </p>
                   {messages.length === 1 && <EyraQuickCommands activeMode={activeMode} onSelect={prompt => void sendMessage(prompt)} disabled={loading} />}
                 </section>

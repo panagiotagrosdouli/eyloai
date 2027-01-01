@@ -169,9 +169,8 @@ try {
     }
   }
   for (const heading of [
-    "Find your next research connection.",
+    "Every line points to its source.",
     "Explore the workspace",
-    "Evidence first. Researcher in control.",
     "Think further with EYRA.",
     "For the global academic community.",
     "Make room for your next idea.",
@@ -210,32 +209,24 @@ try {
       href + " has a destination",
     );
   }
-  const discover = page.getByRole("tab", { name: "Discover", exact: true });
-  await discover.focus();
-  await page.keyboard.press("ArrowRight");
-  assert.equal(
-    await page
-      .getByRole("tab", { name: "Workspace", exact: true })
-      .getAttribute("aria-selected"),
-    "true",
-  );
-  await page
-    .getByRole("tabpanel")
-    .filter({ hasText: "Keep the thread." })
-    .waitFor({ state: "visible" });
-  await page.keyboard.press("End");
-  assert.equal(
-    await page
-      .getByRole("tab", { name: "EYRA", exact: true })
-      .getAttribute("aria-selected"),
-    "true",
-  );
-  await page
-    .getByRole("tabpanel")
-    .filter({ hasText: "Think it through." })
-    .waitFor({ state: "visible" });
-  await page.keyboard.press("Home");
-  assert.equal(await discover.getAttribute("aria-selected"), "true");
+  // The reader runs the product's own rules on the labelled example, then on pasted text.
+  const reader = page.locator("#reader");
+  await reader.getByText("An example abstract, invented for this page.").waitFor();
+  const sample = reader.getByRole("button", { name: /^Sample/ });
+  await sample.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await sample.getAttribute("aria-pressed"), "true");
+  assert.match(await reader.locator("mark[data-on]").innerText(), /128 adults were randomly assigned/);
+  const paste = reader.getByLabel("Try it with an abstract you know");
+  const read = reader.getByRole("button", { name: "Read this abstract" });
+  assert.equal(await read.isDisabled(), true);
+  await paste.fill("We describe a new archive. The archive is open to readers.");
+  await read.click();
+  await reader.getByText("Your abstract", { exact: true }).waitFor();
+  assert.equal(await reader.getByText("Not stated in the abstract").count(), 3, "nothing is invented");
+  assert.equal(await reader.locator("mark").count(), 0);
+  await reader.getByRole("button", { name: "Show the example again" }).click();
+  await reader.getByRole("button", { name: /^Finding/ }).waitFor();
   const question = page
     .locator("summary")
     .filter({ hasText: "Can I explore before creating an account?" });
@@ -450,13 +441,13 @@ try {
       "false",
     );
     assert.equal(new URL(page.url()).hash, "#ecosystem");
-    for (const tab of ["Workspace", "EYRA", "Discover"]) {
-      await page.getByRole("tab", { name: tab, exact: true }).click();
+    for (const field of ["Design", "Sample", "Finding"]) {
+      await page.locator("#reader").getByRole("button", { name: new RegExp("^" + field) }).click();
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
-        "preview " + tab + " fits " + width,
+        field + " sentence fits " + width,
       );
     }
     if (width === 390) {

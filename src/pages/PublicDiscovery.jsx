@@ -12,7 +12,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { discoveryBrowserScope, readDiscoveryBrowserList, writeDiscoveryBrowserList } from '@/lib/discovery-browser-storage.mjs';
 import {
   AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Loader2,
-  RefreshCw, Search, ShieldCheck, Users, Download, Bookmark, BookmarkCheck, Clock3, GraduationCap, Trash2,
+  RefreshCw, Search, Users, Download, Bookmark, BookmarkCheck, Clock3, GraduationCap, Trash2,
 } from 'lucide-react';
 import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchResearchPeopleByPublications, searchOpenAlexInstitutions, combineInstitutions } from '@/lib/eyra-api';
 import { buildResearchWorkspaceSignupHref, buildResearchWorkspacePath } from '@/lib/discovery/workspaceSignup';
@@ -66,12 +66,11 @@ function PaperCard({ paper, saved = false, onToggleSave, ownerId = '' }) {
   );
 }
 
-function PaperGroup({ title, eyebrow, description, papers, savedIds, onToggleSave, ownerId = '' }) {
+function PaperGroup({ title, description, papers, savedIds, onToggleSave, ownerId = '' }) {
   if (!papers.length) return null;
   return (
     <section>
       <div className="mb-5 max-w-3xl">
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">{eyebrow}</p>
         <h2 className="mt-1 font-heading text-2xl font-bold">{title}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
       </div>
@@ -364,7 +363,7 @@ export default function PublicDiscovery() {
             <Search className="ml-3 text-muted-foreground" size={15} />
             <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Research topic" className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm" placeholder="Ask anything: topic, question or researcher…" />
             <VoiceSearchButton onTranscript={text => setQuery(text)} />
-            <button type="submit" className="rounded-lg company-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--company-soft)]">Refine</button>
+            <button type="submit" className="rounded-lg company-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--company-soft)]">Search</button>
           </form>
           <Link to={workspaceHref} className="hidden min-h-11 shrink-0 items-center rounded-xl bg-[var(--company-soft)] px-4 py-2 text-sm font-semibold text-[var(--company-muted)] sm:inline-flex">{workspaceLabel}</Link>
           <div className="ml-auto sm:ml-0"><ThemeToggle /></div>
@@ -374,7 +373,6 @@ export default function PublicDiscovery() {
       <div className="mx-auto grid max-w-[1500px] lg:grid-cols-[230px_minmax(0,1fr)]">
         <aside aria-label="EYLO research navigation" className="hidden border-r border-[var(--company-border)] bg-[var(--company-soft)] px-5 py-8 lg:block">
           <div className="sticky top-[110px]">
-            <div className="mb-7 px-3"><BrandLogo brand="eylo" size="nav" /></div>
             <nav className="space-y-1 text-[13px] text-[var(--company-muted)]">
               <button type="button" onClick={() => navigatePanel('discover')} aria-current={activePanel === 'discover' ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left ${activePanel === 'discover' ? 'bg-[var(--company-soft)] font-semibold text-[var(--company-muted)]' : 'hover:bg-[var(--company-soft)]'}`}><Search size={17}/> Discover</button>
               <button type="button" onClick={() => navigatePanel('papers')} aria-current={activePanel === 'papers' ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left ${activePanel === 'papers' ? 'bg-[var(--company-soft)] font-semibold text-[var(--company-muted)]' : 'hover:bg-[var(--company-soft)]'}`}><BookOpen size={17}/> Papers</button>
@@ -447,7 +445,8 @@ export default function PublicDiscovery() {
         )}
 
         {initialQuery && (
-          <div className="mx-auto mb-5 flex max-w-5xl justify-end">
+          <div className="results-title">
+            <h1>{initialQuery}</h1>
             <button type="button" onClick={() => setShowRefinement(open => !open)}
               aria-expanded={showRefinement} aria-controls={showRefinement ? "public-discovery-refinement" : undefined}
               className="rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground hover:border-primary/40">
@@ -475,7 +474,7 @@ export default function PublicDiscovery() {
         )}
 
         {!loading && refined && unavailableSources.length > 0 && availableSources.length > 0 && (
-          <div role="status" className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+          <div role="status" className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-4 text-sm text-amber-900 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-600" aria-hidden="true" />
               <p className="leading-6">
@@ -503,45 +502,29 @@ export default function PublicDiscovery() {
 
         {!loading && !error && refined && (
           <div className="space-y-8 sm:space-y-12">
-            <section className="premium-public-results-banner relative overflow-hidden rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-4 sm:p-6">
-              <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[var(--company-soft)]/50 blur-3xl" />
-              <div className="relative">
-                <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--company-muted)]"><ShieldCheck size={12} /> Source-linked discovery results</div>
-                <h1 className="mt-2 break-words text-2xl font-bold tracking-tight sm:text-4xl">{initialQuery}</h1>
-                <p className="mt-4 text-xs text-[var(--company-muted)]">{level} · {goal} · {recency.replace('_', ' ')}</p>
-                <div className="mt-3 flex flex-wrap gap-2">{sourceIndexes.map(source => <span key={source} className="rounded-full border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-1.5 text-[10px] text-[var(--company-muted)]">{source}</span>)}</div>
-                <p className="mt-4 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-4 py-3 text-xs leading-6 text-[var(--company-muted)]">{data.papers.length} deduplicated papers · {data.researchers.length} researchers · {data.institutions.length} institutions</p>
-                <div className="mt-5 flex flex-wrap items-center gap-3">
-                  <Link
-                    to={`/workspace/literature-search?${new URLSearchParams({ q: initialQuery, level, goal, recency }).toString()}`}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-4 py-3 text-sm font-semibold text-[var(--company-muted)]"
-                  >
-                    Continue topic with EYRA <ArrowRight size={14} />
-                  </Link>
-                  <span className="max-w-md text-xs leading-5 text-[var(--company-muted)]">EYRA reruns retrieval for this topic and adds optional AI analysis. EYLO evidence remains accessible even if AI is unavailable.</span>
-                </div>
-                <p className="mt-3 max-w-3xl text-xs leading-5 text-[var(--company-muted)]">Bibliographic records come from external indexes. EYLO does not independently verify peer review, claims, findings, or publication quality. Open the original source before relying on a result.</p>
-                {data.papers.length > 0 && (
-                  <div className="mt-5 flex flex-wrap items-center gap-3">
-                    <button type="button" onClick={() => exportCitations('bib')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-2 text-xs font-semibold text-[var(--company-muted)] hover:bg-[var(--company-soft)]"><Download size={14} /> Export BibTeX</button>
-                    <button type="button" onClick={() => exportCitations('ris')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-2 text-xs font-semibold text-[var(--company-muted)] hover:bg-[var(--company-soft)]"><Download size={14} /> Export RIS</button>
-                    <span className="text-xs leading-5 text-[var(--company-muted)]">Metadata only. Check author names, publication details and DOI against the source before citing.</span>
-                  </div>
-                )}
+            <section aria-label="About these results" className="premium-public-results-banner">
+              <p className="results-count">{data.papers.length} {data.papers.length === 1 ? 'paper' : 'papers'} from {sourceIndexes.join(', ') || 'the connected indexes'}, duplicates merged. Also {data.researchers.length} researchers and {data.institutions.length} institutions.</p>
+              <div className="results-actions">
+                <Link to={`/workspace/literature-search?${new URLSearchParams({ q: initialQuery, level, goal, recency }).toString()}`} title="EYRA searches this topic again and adds an optional AI reading. These results stay available without it.">Continue topic with EYRA <ArrowRight size={14} aria-hidden="true" /></Link>
+                {data.papers.length > 0 && <>
+                  <button type="button" onClick={() => exportCitations('bib')}><Download size={14} aria-hidden="true" /> Export BibTeX</button>
+                  <button type="button" onClick={() => exportCitations('ris')}><Download size={14} aria-hidden="true" /> Export RIS</button>
+                </>}
               </div>
             </section>
 
             <EvidenceTable papers={data.papers} query={initialQuery} />
-            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Your entry point" title="Start here" description="Selected as an intelligible entry path for your level; survey and overview records are preferred when available." papers={groups.start} />
-            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Frontier scan" title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
-            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
-            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Broaden the map" title="More relevant evidence" description="Additional deduplicated records from across the connected scholarly indexes." papers={groups.relevant} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} title="Start here" description="Selected as an intelligible entry path for your level; survey and overview records are preferred when available." papers={groups.start} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} title="More relevant evidence" description="Additional deduplicated records from across the connected scholarly indexes." papers={groups.relevant} />
+            <p className="results-boundary">Bibliographic records come from external indexes. EYLO does not independently verify peer review, claims, findings, or publication quality. Open the original source before relying on a result, and check names, details and DOI before citing.</p>
             {pageNotice && <p role="status" className="text-sm text-muted-foreground">{pageNotice}</p>}
             {data.papers.length > 0 && paperPage <= 200 && <button type="button" disabled={paging || retrying} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
             {paperPage > 200 && <p className="text-sm text-muted-foreground">Search page limit reached. Refine the topic for further records.</p>}
 
             <section>
-              <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">People behind the evidence</p><h2 className="mt-1 font-heading text-2xl font-bold">Researchers</h2><p className="mt-2 text-sm text-muted-foreground">Profiles come from author and topic-matched publication records; this is not an exhaustive directory or a guarantee of expertise, availability or endorsement.</p><Link to={`/find-researchers?q=${encodeURIComponent(initialQuery)}`} className="mt-3 inline-flex text-sm font-semibold text-primary">Explore more researchers <ArrowRight size={13} className="ml-1 mt-1" /></Link></div>
+              <div className="mb-5"><h2 className="mt-1 font-heading text-2xl font-bold">Researchers</h2><p className="mt-2 text-sm text-muted-foreground">Profiles come from author and topic-matched publication records; this is not an exhaustive directory or a guarantee of expertise, availability or endorsement.</p><Link to={`/find-researchers?q=${encodeURIComponent(initialQuery)}`} className="mt-3 inline-flex text-sm font-semibold text-primary">Explore more researchers <ArrowRight size={13} className="ml-1 mt-1" /></Link></div>
               {data.researchers.length ? <div className="people-grid">{data.researchers.map(researcher => (
                 <article key={researcher.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-5">
                   <ResearcherPhoto person={researcher} />
@@ -553,7 +536,7 @@ export default function PublicDiscovery() {
             </section>
 
             <section>
-              <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">Research ecosystem</p><h2 className="mt-1 font-heading text-2xl font-bold">Institutions</h2></div>
+              <div className="mb-5"><h2 className="mt-1 font-heading text-2xl font-bold">Institutions</h2></div>
               {data.institutions.length ? <div className="grid gap-4 md:grid-cols-3">{data.institutions.map(institution => (
                 <article key={institution.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-6">
                   <div className="institution-photo"><CampusPhoto name={institution.name} ror={institution.ror} imageUrl={institution.image_url} /></div><h3 className="font-heading font-semibold">{institution.name}</h3><p className="mt-2 text-xs text-muted-foreground">{institution.country || 'International'} · {typeof institution.works_count === 'number' ? `${institution.works_count.toLocaleString()} works` : `${institution.matching_works} of the papers found`}</p><SourceRecordDetails record={institution} label="View institution details" />
