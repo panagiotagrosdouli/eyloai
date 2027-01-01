@@ -23,7 +23,7 @@ test('public and first-use surfaces explain EYLO and EYRA as one connected syste
   assert.match(identity, /Research workspace/);
   assert.match(identity, /Research copilot/);
   assert.match(identity, /publicWorkspaceHref\("\/home\?eyra=open"/);
-  assert.match(landing, /Think further with EYRA\./);
+  assert.match(landing, /<ProductIdentityRail \/>/);
   assert.match(auth, /<ProductIdentityRail compact \/>/);
 });
 

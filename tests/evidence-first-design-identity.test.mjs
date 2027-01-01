@@ -5,7 +5,7 @@ const read = path => readFileSync(new URL('../src/' + path, import.meta.url), 'u
 
 test('EYLO has a recognisable research trail rather than an AI-only promise', () => {
   const landing = read('pages/Landing.jsx');
-  assert.match(landing,/<AbstractReader copy=\{copy\} \/>/);
+  assert.match(landing,/RESEARCH · AI · PROJECTS/);
   assert.match(landing,/ProductEcosystem/);
   assert.match(landing,/Your research,/);
   assert.match(landing,/all in one place/);
@@ -14,18 +14,22 @@ test('EYLO has a recognisable research trail rather than an AI-only promise', ()
   assert.match(read('components/marketing/ProductEcosystem.jsx'), /title: "Researchers"[^\n]*path: "\/academics"/);
   assert.match(landing,/to="\/careers"/);
   assert.match(landing,/to="\/academics"/);
-  assert.match(landing,/Find researchers/);
+  assert.match(landing,/Discover researchers/);
   assert.match(landing,/Open EYRA/);
   assert.match(landing,/Create a workspace/);
   assert.doesNotMatch(landing,/A better way to\s*\n\s*<br \/>/);
 });
 
-test('the landing demonstration uses the product rules, labels its example and sends nothing',()=>{
-  const reader=read('components/marketing/AbstractReader.jsx');
-  assert.match(reader,/evidenceSnapshot\(\{ title: '', summary \}\)/);
-  assert.match(reader,/An example abstract, invented for this page\./);
-  assert.match(reader,/It is read in your browser and not sent anywhere\./);
-  assert.doesNotMatch(reader,/fetch\(|localStorage|sessionStorage|invokeEyra/);
+test('marketing walkthrough presents EYLO features without unnecessary labels',()=>{
+  const preview=read('components/marketing/LandingPreview.jsx');
+  assert.match(preview,/aria-label="EYLO interactive walkthrough"/);
+  assert.doesNotMatch(preview,/EXAMPLE · RESEARCH TRAIL/);
+  assert.doesNotMatch(preview,/Example screens and sample content — not live research results or an AI answer/);
+  assert.doesNotMatch(preview,/<figcaption/);
+  assert.match(preview,/label: "Discover"/);
+  assert.match(preview,/label: "Workspace"/);
+  assert.match(preview,/label: "EYRA"/);
+  assert.match(preview,/bg-\[var\(--company-surface\)\] text-\[var\(--company-ink\)\] shadow-sm/);
 });
 
 test('getting started keeps the same public brand palette in both themes',()=>{

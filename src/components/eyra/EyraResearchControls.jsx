@@ -55,7 +55,8 @@ export function EyraQuickCommands({ onSelect, activeMode = 'research', disabled 
     <section aria-labelledby="eyra-start-outcome" className="mt-6">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h3 id="eyra-start-outcome" className="text-sm font-bold tracking-tight text-foreground">Suggested prompts</h3>
+          <h3 id="eyra-start-outcome" className="text-sm font-bold tracking-tight text-foreground">Start with an outcome <span className="font-normal text-muted-foreground">· Suggested prompts</span></h3>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">Choose a real research task or write your own question below.</p>
         </div>
       </div>
       <div className="grid gap-3 md:grid-cols-3">

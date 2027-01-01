@@ -2,6 +2,10 @@
 .premium-public-discovery .premium-public-search { padding:clamp(1rem,4vw,2.5rem); text-align:left; border-radius:1.5rem; border:1px solid var(--company-border); background:var(--company-soft); }
 .premium-public-discovery .premium-public-search h1 { margin-inline:0; color:var(--company-ink); font-size:clamp(2rem,4vw,3.75rem); line-height:1.12; }
 .premium-public-search-form { padding:clamp(1rem,3vw,1.75rem); background:var(--company-surface); border:1px solid var(--company-border); border-radius:1.125rem; box-shadow:0 12px 32px -26px #102b4944; }
+.premium-public-discovery .premium-public-results-banner { border-left:4px solid var(--company-action); background:var(--company-tint); }
+.premium-public-results-banner h1 { color:var(--company-ink); overflow-wrap:anywhere; }
+.premium-public-results-banner .text-slate-400 { color:var(--company-muted); }
+.premium-public-results-banner button.text-white { color:var(--company-ink); border-color:var(--company-border); background:var(--company-surface); }
 .premium-public-discovery .premium-public-paper-list { grid-template-columns:minmax(0,1fr); gap:.875rem; }
 .premium-public-paper { border-radius:1.125rem; border-left:3px solid var(--company-action); padding:clamp(1rem,3vw,1.5rem); min-width:0; box-shadow:0 12px 30px -27px #102b4944; }
 .premium-public-paper .premium-public-paper-title { font-family:var(--font-heading); font-weight:650; font-size:clamp(1.05rem,2vw,1.3rem); line-height:1.4; letter-spacing:-.025em; overflow-wrap:anywhere; }
@@ -114,6 +118,10 @@
 .premium-public-discovery .premium-public-search-form:focus-within {
   border-color: var(--company-action);
 }
+.premium-public-discovery .premium-public-results-banner {
+  border-radius: 1rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+}
 .premium-public-discovery .premium-public-paper {
   transition: box-shadow 160ms ease, border-color 160ms ease;
 }
@@ -148,7 +156,7 @@
 }
 
 /* Search shares the navy stage of the public page and the signed-in home. */
-.premium-public-discovery > header, .premium-public-discovery .premium-public-search {
+.premium-public-discovery > header, .premium-public-discovery .premium-public-search, .premium-public-discovery .premium-public-results-banner {
   --company-surface: #0a1a3d; --company-ink: #f4f8ff; --company-muted: #c3d1ec; --company-border: #40588f; --company-soft: #1b3168; --company-tint: #1b3168;
   --foreground: 218 100% 98%; --muted-foreground: 220 47% 82%; --card: 221 60% 21%; --background: 221 60% 19%; --border: 221 40% 42%; --secondary: 221 48% 28%;
   --primary: 201 90% 70%; --primary-foreground: 221 72% 12%;
@@ -156,16 +164,7 @@
 }
 .premium-public-discovery > header { border-bottom: 0; backdrop-filter: none; }
 .premium-public-discovery > header img { content: url('/brand/eylo-dark.svg'); filter: none; }
-.premium-public-discovery .premium-public-search { max-width: 72rem; border: 0; border-radius: 1.25rem; padding-inline: clamp(1.25rem, 4vw, 3.5rem); }
+.premium-public-discovery :is(.premium-public-search, .premium-public-results-banner) { max-width: 72rem; border: 0; border-radius: 1.25rem; padding-inline: clamp(1.25rem, 4vw, 3.5rem); }
 .premium-public-discovery h1 { font-family: 'Commissioner Variable', Inter, sans-serif; font-weight: 750; letter-spacing: -.035em; }
 .premium-public-discovery .premium-public-search h1 { font-size: clamp(2.25rem, 5vw, 4.25rem); line-height: 1; }
-
-/* Results open with the studies: title, one line of provenance, then the table. */
-.results-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; margin-bottom: .75rem; }
-.premium-public-discovery .results-title h1 { flex: 1 1 20rem; font-size: clamp(1.6rem, 3vw, 2.4rem); line-height: 1.1; overflow-wrap: anywhere; }
-.premium-public-discovery .premium-public-results-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; }
-.results-count { flex: 1 1 24rem; max-width: 72ch; color: var(--company-muted); }
-.results-actions { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
-.results-actions :is(a, button) { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .4rem; font-size: .9375rem; font-weight: 600; color: var(--company-action); }
-.results-actions :is(a, button):hover { text-decoration: underline; text-underline-offset: 4px; }
-.results-boundary { max-width: 80ch; font-size: .9375rem; line-height: 1.6; color: var(--company-muted); }
+.premium-public-discovery .premium-public-results-banner p.rounded-xl { border: 0; padding: 0; background: transparent; font-size: 1rem; }

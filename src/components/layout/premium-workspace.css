@@ -483,6 +483,19 @@
     radial-gradient(circle at 88% 0%, hsl(var(--primary) / .12), transparent 16rem),
     hsl(var(--card));
 }
+.premium-eyra-dialog .premium-eyra-welcome::after {
+  content: "EVIDENCE · CONTEXT · NEXT STEP";
+  display: inline-flex;
+  margin-top: 1.25rem;
+  border: 1px solid hsl(var(--primary) / .16);
+  border-radius: 999px;
+  padding: .45rem .7rem;
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / .06);
+  font-size: .625rem;
+  font-weight: 750;
+  letter-spacing: .12em;
+}
 @media (prefers-reduced-motion:reduce) {
   .eylo-premium-shell .premium-quick-action { transition: none; }
 }
