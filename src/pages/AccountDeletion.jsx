@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
 import { clearOfflineVaults } from "@/lib/offline-vault.mjs";
 import { downloadWorkspace } from "@/components/projects/ProjectDocumentWorkspace";
+import { apiUrl } from "@/lib/api-url";
 const CONFIRM = "DELETE MY EYLO ACCOUNT";
 const messages = {
   DELETION_PROGRESS_RATE_LIMITED:
@@ -25,7 +26,7 @@ const input =
 const button =
   "min-h-11 rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50";
 async function post(body, authorization) {
-  const response = await fetch("/api/account-deletion", {
+  const response = await fetch(apiUrl("/api/account-deletion"), {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -64,7 +65,7 @@ export default function AccountDeletion() {
   useEffect(() => {
     alive.current = true;
     const controller = new AbortController();
-    fetch("/api/account-deletion", {
+    fetch(apiUrl("/api/account-deletion"), {
       cache: "no-store",
       signal: controller.signal,
     })

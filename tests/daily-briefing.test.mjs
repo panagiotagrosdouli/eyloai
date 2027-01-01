@@ -31,6 +31,13 @@ test('daily briefing falls back without inventing provider records', async () =>
   assert.match(result.summary, /0 active projects/);
 });
 
+test('a hung AI provider is bounded and does not block the records-only fallback', async () => {
+  const result = await generateDailyBriefing({
+    profile: { data: { full_name: 'Researcher' } },
+  }, { fetcher: async () => new Promise(() => {}), timeoutMs: 20 });
+  assert.equal(result.confidence, 'LOW');
+});
+
 test('daily briefing uses the configured AI Gateway instead of requiring OpenAI', async () => {
   const previousProvider = process.env.EYRA_AI_PROVIDER;
   const previousGatewayKey = process.env.AI_GATEWAY_API_KEY;

@@ -108,7 +108,20 @@ test('GitHub Pages routes API calls through the production Vercel backend', () =
     'src/lib/billing.js',
     'src/lib/careers-api.js',
     'src/pages/Contact.jsx',
+    'src/lib/researchClient.js',
+    'src/components/meetings/MeetingRoom.jsx',
+    'src/pages/Meetings.jsx',
+    'src/pages/AccountDeletion.jsx',
+    'src/components/products/PersonalTools.jsx',
+    'src/components/monitoring/WatchlistManager.jsx',
   ]) assert.match(read(path), /apiUrl\(/);
+  for (const path of [
+    'src/components/meetings/MeetingRoom.jsx',
+    'src/pages/Meetings.jsx',
+    'src/pages/AccountDeletion.jsx',
+    'src/lib/researchClient.js',
+    'src/components/products/PersonalTools.jsx',
+  ]) assert.doesNotMatch(read(path), /fetch\((['"])\/api/);
   const cors = read('src/lib/api-cors.mjs');
   assert.match(cors, /https:\/\/panagiotagrosdouli\.github\.io/);
   assert.doesNotMatch(cors, /Access-Control-Allow-Credentials/);
