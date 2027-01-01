@@ -47,6 +47,21 @@ test('capability flags fail closed when optional services are absent', () => {
   ]);
 });
 
+test('scheduled monitoring is reported only where the daily job runs', () => {
+  clearKeys();
+  Object.assign(process.env, {
+    CRON_SECRET: 'test-only', SUPABASE_URL: 'https://kbzjngpzxpniaumlupaa.supabase.co',
+    VITE_SUPABASE_ANON_KEY: 'sb_publishable_fixture', SUPABASE_SECRET_KEY: 'sb_secret_fixture',
+  });
+  const read = () => { const res = response(); handler({ method: 'GET' }, res); return res.body.scheduled_monitoring; };
+  process.env.VERCEL_ENV = 'preview';
+  assert.equal(read(), false);
+  process.env.VERCEL_ENV = 'production';
+  assert.equal(read(), true);
+  delete process.env.CRON_SECRET;
+  assert.equal(read(), false);
+});
+
 test('contact is available only when all email delivery settings are present', () => {
   clearKeys();
   process.env.RESEND_API_KEY = 'test-only';

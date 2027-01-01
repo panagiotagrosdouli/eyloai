@@ -1,3 +1,4 @@
+import { EYRA_REPLY_TIMEOUT_MS } from '@/lib/eyra-reply-timeout.mjs';
 import { readWorkbook, workbookPatch, workbookSheets, compareWorkbook, addWorkbookSheet, removeWorkbookSheet, replaceWorkbookSheet, MAX_WORKBOOK_SHEETS, savedWorkbookMatchesDraft, requireSavedWorkbookExport } from '@/lib/multi-sheet-workbook.mjs';
 import { createWorkbookXlsx } from '@/lib/xlsx-workbook.mjs';
 import { parseSmartImportCsv, parseSmartImportXlsx, mapSmartImportWorkbook } from '@/lib/smart-import-csv.mjs';
@@ -532,7 +533,7 @@ function Translate() {
         },
         signal: AbortSignal.any([
           controller.current.signal,
-          AbortSignal.timeout(45000),
+          AbortSignal.timeout(EYRA_REPLY_TIMEOUT_MS),
         ]),
       });
       if (state.alive.current) {

@@ -1,3 +1,4 @@
+import { EYRA_REPLY_TIMEOUT_MS } from '@/lib/eyra-reply-timeout.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FilePlus2, Loader2, RotateCcw, Save } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -303,7 +304,7 @@ function OwnedDocumentEditor({ user, paper }) {
     const controller = new AbortController();
     reviewRef.current = controller;
     const generation = loadGeneration.current;
-    const timer = window.setTimeout(() => controller.abort(), 90000);
+    const timer = window.setTimeout(() => controller.abort(), EYRA_REPLY_TIMEOUT_MS);
     setReviewBusy(true); setReview(''); setReviewError(''); setReviewSource(body);
     try {
       const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });

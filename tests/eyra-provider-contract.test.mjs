@@ -185,3 +185,8 @@ test('a refused request is logged by code and field only, never by message', asy
     { code: 'invalid_request_error', param: null });
   assert.deepEqual(await describeProviderRefusal(new Response('<html>', { status: 400 })), { code: null, param: null });
 });
+
+test('screens wait longer for EYRA than the server waits for its provider limit', async () => {
+  const { EYRA_REPLY_TIMEOUT_MS } = await import('../src/lib/eyra-reply-timeout.mjs');
+  assert.ok(EYRA_REPLY_TIMEOUT_MS >= providerRetryWindow(true, 0) * 1000 + 30_000);
+});
