@@ -12,7 +12,6 @@
     "/company/:section",
     "/contact",
     "/discover",
-    "/eylo-eyra",
     "/find-phd",
     "/find-researchers",
     "/forgot-password",
@@ -2145,12 +2144,6 @@
       "source": "src/pages/Landing.jsx",
       "kind": "platform",
       "purpose": "Public entry"
-    },
-    {
-      "path": "/eylo-eyra",
-      "source": "src/pages/EyloEyra.jsx",
-      "kind": "platform",
-      "purpose": "Public EYLO and EYRA overview"
     },
     {
       "path": "/auth/callback",
