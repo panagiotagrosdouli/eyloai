@@ -3,6 +3,7 @@ import { gatewayHeaders, gatewayRequestBody, resolveEyraAiProvider } from './eyr
 
 const MAX_RECORDS = 20;
 const MAX_CONTEXT_CHARS = 14000;
+const PROVIDER_TIMEOUT_MS = 30_000;
 
 function isoDate(now = new Date()) {
   return now.toISOString().slice(0, 10);
@@ -75,6 +76,8 @@ async function generateWithOpenAI(input, fetcher) {
     : 'https://api.openai.com/v1/responses';
   const response = await fetcher(endpoint, {
     method: 'POST',
+    // One slow provider reply must not use up the whole scheduled run.
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     headers: gatewayHeaders(provider, { authorization: `Bearer ${provider.apiKey}`, 'content-type': 'application/json' }),
     body: JSON.stringify(gatewayRequestBody(provider.provider === 'gateway' ? provider.baseUrl : '', {
       model: provider.model || process.env.OPENAI_MODEL || 'gpt-5.6',

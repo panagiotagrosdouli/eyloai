@@ -47,6 +47,7 @@ test('daily briefing uses the configured AI Gateway instead of requiring OpenAI'
       },
     });
     assert.equal(request.url, 'https://ai-gateway.vercel.sh/v1/responses');
+    assert.ok(request.options.signal instanceof AbortSignal, 'a stalled provider cannot hold the scheduled run');
     assert.match(request.options.headers.authorization, /^Bearer gateway-test-key$/);
     assert.equal(result.title, 'Gateway briefing');
   } finally {

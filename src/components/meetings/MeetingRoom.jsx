@@ -2,11 +2,12 @@ import './meeting-room.css';
 import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, CameraOff, Copy, Maximize, Mic, MicOff, MonitorUp, Phone, PhoneOff, Send, Users, X } from 'lucide-react';
+import { apiUrl } from '@/lib/api-url';
 import { loadAuthorizedMeetingMedia } from '@/lib/meeting-media-loader.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 
 async function meetingRequest(session, payload, signal) {
-  const response = await fetch('/api/meeting-room', {
+  const response = await fetch(apiUrl('/api/meeting-room'), {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify(payload),

@@ -6,6 +6,7 @@ import { memoryMessageText, readOptionalEyraMessages, verifyMemorySourceRecords 
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { apiUrl } from "@/lib/api-url";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { invokeEyra } from "@/lib/eyra-intelligence";
@@ -724,7 +725,7 @@ function Admin() {
     [report, setReport] = useState(null);
   const request = async (body = null) => {
     const session = await getUsableSession({ required: true, validate: true });
-    const response = await fetch("/api/admin-operations", {
+    const response = await fetch(apiUrl("/api/admin-operations"), {
       method: body ? "POST" : "GET",
       headers: {
         authorization: `Bearer ${session.access_token}`,
