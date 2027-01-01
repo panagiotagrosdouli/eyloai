@@ -1,10 +1,22 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
-export async function waitForProviderRetry(details, signal) {
+const PER_MINUTE_LIMIT_SECONDS = 60;
+// Waiting stops early enough for one more 60-second request to finish inside
+// the 300-second function limit.
+const LATEST_RETRY_START_MS = 200_000;
+
+/** How long one retry may wait. Only a per-minute limit is worth a long wait. */
+export function providerRetryWindow(rateLimitOnly, elapsedMs) {
+  if (!rateLimitOnly) return 2;
+  const remaining = Math.floor((LATEST_RETRY_START_MS - elapsedMs) / 1000);
+  return Math.max(2, Math.min(PER_MINUTE_LIMIT_SECONDS, remaining));
+}
+
+export async function waitForProviderRetry(details, signal, maxSeconds = 2) {
   if (!details?.rateLimited || details.quotaExhausted || !Number.isInteger(details.retryAfter)
-    || details.retryAfter < 0 || details.retryAfter > 2) return false;
+    || details.retryAfter < 0 || details.retryAfter > maxSeconds) return false;
   await delay(details.retryAfter * 1000, undefined, { signal });
-  signal.throwIfAborted();
+  signal?.throwIfAborted();
   return true;
 }
 
@@ -27,7 +39,7 @@ export async function inspectOpenAiLimit(response, { rateLimitOnly = false } = {
   const rateLimited = rateLimitOnly || signals.some(signal => signal === 'rate_limit_exceeded');
   const rawRetry = response.headers?.get?.('retry-after');
   const retryAfter = rawRetry !== null && rawRetry !== undefined && /^\d{1,4}$/.test(String(rawRetry))
-    ? Math.min(300, Number(rawRetry)) : rateLimitOnly && !quotaExhausted ? 60 : null;
+    ? Math.min(300, Number(rawRetry)) : rateLimitOnly && !quotaExhausted ? PER_MINUTE_LIMIT_SECONDS : null;
   return {
     quotaExhausted,
     rateLimited: !quotaExhausted && rateLimited,

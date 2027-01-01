@@ -371,3 +371,56 @@ test('mismatched DOI metadata cannot be saved even when the title matches', asyn
     globalThis.fetch = previousFetch;
   }
 });
+
+test('a per-minute provider limit is waited out, before and after a saved action', async () => {
+  const previousFetch = globalThis.fetch;
+  const names = ['EYRA_AI_PROVIDER', 'AI_GATEWAY_BASE_URL', 'AI_GATEWAY_MODEL', 'AI_GATEWAY_API_KEY'];
+  const previousEnv = Object.fromEntries(names.map(name => [name, process.env[name]]));
+  Object.assign(process.env, {
+    EYRA_AI_PROVIDER: 'gateway', AI_GATEWAY_BASE_URL: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', AI_GATEWAY_MODEL: 'gpt-oss-120b',
+  });
+  delete process.env.AI_GATEWAY_API_KEY;
+  // Without OpenAI error codes, as the real provider answers; 3 s is beyond the short retry.
+  const limited = () => new Response(JSON.stringify({ message: 'Too many requests' }), { status: 429, headers: { 'retry-after': '3' } });
+  let aiCalls = 0;
+  let projectWrites = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: 'user-a' }), { status: 200 });
+    if (address.endsWith('/rest/v1/rpc/reserve_eyra_usage')) return new Response(JSON.stringify([{ allowed: true, used: 1 }]), { status: 200 });
+    if (address.endsWith('/v1/responses')) {
+      aiCalls += 1;
+      assert.equal(options.signal.aborted, false);
+      if (aiCalls === 1 || aiCalls === 3) return limited();
+      return new Response(JSON.stringify(aiCalls === 2 ? {
+        id: 'r1', status: 'completed', output: [{
+          type: 'function_call', call_id: 'call_once', name: 'project.create',
+          arguments: JSON.stringify({ title: 'Patient study', description: 'A study', goal: 'Wait', milestones: '', tasks: '' }),
+        }],
+      } : {
+        id: 'r2', status: 'completed', output: [{ content: [{ type: 'output_text', text: 'Saved and explained.' }] }],
+      }), { status: 200 });
+    }
+    if (address.includes('/rest/v1/projects?select=id,data,created_date,updated_date')) {
+      projectWrites += 1;
+      return new Response(JSON.stringify([{ id: 'project-once', data: JSON.parse(options.body).data, created_date: '2026-11-25T00:00:00Z' }]), { status: 201 });
+    }
+    throw new Error(`Unexpected request ${address}`);
+  };
+  try {
+    const response = responseMock();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer user-access-token' }, body: {
+      prompt: 'Create a project about patience.', tool_intent: 'Create a project about patience.',
+      enable_project_tools: true, write_confirmed: true,
+    } }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.payload.text, 'Saved and explained.');
+    assert.equal(aiCalls, 4);
+    assert.equal(projectWrites, 1);
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const name of names) {
+      if (previousEnv[name] === undefined) delete process.env[name]; else process.env[name] = previousEnv[name];
+    }
+  }
+});
