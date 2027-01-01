@@ -153,6 +153,19 @@
       "description": "Vercel AI Gateway credential for EYRA. Keep server-side; never expose or commit the value."
     },
     {
+      "name": "GROQ_API_KEY",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging"
+      ],
+      "required": false,
+      "description": "Groq credential for EYRA. With EYRA_AI_PROVIDER=gateway it selects Groq and its model and overrides AI_GATEWAY_*. Keep server-side."
+    },
+    {
       "name": "AI_GATEWAY_BASE_URL",
       "class": "Server-only configuration",
       "kind": "optional integration",

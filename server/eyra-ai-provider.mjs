@@ -10,6 +10,8 @@ function headerValue(headers, name) {
 }
 
 const VERCEL_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1';
+const GROQ_URL = 'https://api.groq.com/openai/v1';
+const GROQ_MODEL = 'openai/gpt-oss-120b';
 const GROQ_MAX_OUTPUT_TOKENS = 3000;
 const OVH_HOST = 'oai.endpoints.kepler.ai.cloud.ovh.net';
 // Marks OVHcloud's documented keyless tier (2 requests/minute per IP and model).
@@ -107,6 +109,12 @@ export function resolveEyraAiProvider(env = process.env, options = {}) {
   // ready. This is intentionally fail-closed for old environments too.
   if (!provider) return { provider: 'none' };
   if (provider === 'gateway' || provider === 'ai-gateway') {
+    // A Groq key belongs to one host, so the key alone replaces whichever gateway
+    // address and model are configured and is never sent anywhere else.
+    const groqKey = typeof env.GROQ_API_KEY === 'string' ? env.GROQ_API_KEY.trim() : '';
+    if (groqKey) {
+      return { provider: 'gateway', apiKey: groqKey, configured: true, baseUrl: GROQ_URL, model: GROQ_MODEL, publicOrMetered: true };
+    }
     const baseUrl = gatewayBaseUrl(env);
     const host = gatewayHost(baseUrl);
     const credential = host ? gatewayCredential(env, requestHeaders, host) : '';
