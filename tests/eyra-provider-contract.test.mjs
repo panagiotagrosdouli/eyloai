@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema, waitForProviderRetry } from '../server/eyra-provider-contract.mjs';
+import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema, waitForProviderRetry, providerRetryWindow } from '../server/eyra-provider-contract.mjs';
 
 test('provider retry delay stops on cancellation and rejects ambiguous or exhausted limits', async () => {
   const controller = new AbortController();
@@ -168,4 +168,11 @@ test('a rate-only provider limit is reported as a wait, not as an unknown limit'
   assert.deepEqual(plain, { quotaExhausted: false, rateLimited: true, failureClass: 'rate_limited', retryAfter: 60 });
   assert.equal((await inspectOpenAiLimit(limit({}, { 'retry-after': '12' }), { rateLimitOnly: true })).retryAfter, 12);
   assert.equal((await inspectOpenAiLimit(limit({}))).failureClass, 'unclassified_429');
+});
+
+test('only a per-minute limit may wait long, and never past the function limit', () => {
+  assert.equal(providerRetryWindow(false, 0), 2);
+  assert.equal(providerRetryWindow(true, 0), 60);
+  assert.equal(providerRetryWindow(true, 170_000), 30);
+  assert.equal(providerRetryWindow(true, 290_000), 2);
 });

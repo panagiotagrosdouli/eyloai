@@ -16,7 +16,7 @@ import {
   reserveAgentAction, completeAgentAction, finalizeAgentRun, isAgentRunCancelled,
 } from '../server/eyra-run-ledger.mjs';
 import { requestedEyraWrites } from '../src/lib/eyra-write-intent.mjs';
-import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema, waitForProviderRetry } from '../server/eyra-provider-contract.mjs';
+import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema, waitForProviderRetry, providerRetryWindow } from '../server/eyra-provider-contract.mjs';
 import { proposedEyraWriteActions, EYRA_WRITE_PREVIEW_INSTRUCTIONS } from '../server/eyra-write-preview.mjs';
 import { approvedEyraWritesEnabled, sealEyraWriteProposal } from '../server/eyra-field-approval.mjs';
 import { eyraWriteApprovalMode } from '../server/eyra-write-approval-policy.mjs';
@@ -93,6 +93,8 @@ export default async function handler(request, response) {
       });
     }
     const limitOptions = { rateLimitOnly: providerLimitsAreRateOnly(aiProvider) };
+    const startedAt = Date.now();
+    const retryWindow = () => providerRetryWindow(limitOptions.rateLimitOnly, Date.now() - startedAt);
     const apiKey = (aiProvider.provider === 'openai' || aiProvider.provider === 'gateway')
       ? aiProvider.apiKey : '';
 
@@ -309,9 +311,13 @@ export default async function handler(request, response) {
       };
     }
 
+    const armStreamTimer = () => {
+      clearTimeout(streamTimer);
+      streamTimer = setTimeout(() => streamController.abort(), 60_000);
+    };
     if (stream) {
       streamController = new AbortController();
-      streamTimer = setTimeout(() => streamController.abort(), 60_000);
+      armStreamTimer();
       response.on?.('close', stopStream);
     }
     const providerRequest = {
@@ -329,7 +335,13 @@ export default async function handler(request, response) {
       limitDetails = await inspectOpenAiLimit(openAiResponse, limitOptions);
       // Retry at most once, and only when the provider explicitly indicates a
       // short transient delay. Never retry exhausted quota or an unknown 429.
-      if (await waitForProviderRetry(limitDetails, providerRequest.signal)) {
+      // A per-minute limit gets a longer wait, which must not use up the time
+      // allowed for the request itself.
+      const window = retryWindow();
+      if (window > 2) clearTimeout(streamTimer);
+      if (await waitForProviderRetry(limitDetails, window > 2 ? streamController?.signal : providerRequest.signal, window)) {
+        if (stream) armStreamTimer();
+        else if (window > 2) providerRequest.signal = AbortSignal.timeout(60_000);
         openAiResponse = await requestEyraAiProvider({ providerRequest, requestBody, env: process.env, requestHeaders: request.headers });
         limitDetails = openAiResponse.status === 429 ? await inspectOpenAiLimit(openAiResponse, limitOptions) : null;
       }
@@ -581,7 +593,9 @@ export default async function handler(request, response) {
         // The workspace action above may already have committed. Retry only
         // the read-only model follow-up, once, and only for an explicitly
         // short transient delay. Never replay the tool action on a 429.
-        if (await waitForProviderRetry(followupLimitDetails, followupRequest.signal)) {
+        const window = retryWindow();
+        if (await waitForProviderRetry(followupLimitDetails, window > 2 ? undefined : followupRequest.signal, window)) {
+          if (window > 2) followupRequest.signal = AbortSignal.timeout(60_000);
           followup = await requestEyraAiProvider({ providerRequest: followupRequest, requestBody: followupBody, env: process.env, requestHeaders: request.headers });
           followupLimitDetails = followup.status === 429 ? await inspectOpenAiLimit(followup, limitOptions) : null;
         }

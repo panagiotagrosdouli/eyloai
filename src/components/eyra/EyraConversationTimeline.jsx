@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import { Sparkles, BookOpen, ExternalLink, Check, Copy, BookmarkPlus } from 'lucide-react';
@@ -7,6 +7,11 @@ import { describeEyraCitedEvidence } from '@/lib/eyra-evidence-status.mjs';
 
 /** Accessible EYRA timeline presentation: evidence cards never claim full-text validation. */
 export function TypingIndicator({ stage }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 15_000);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <div className="flex items-center gap-3 px-1 py-3" role="status" aria-live="polite">
       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/15 bg-primary/5 text-primary">
@@ -17,7 +22,7 @@ export function TypingIndicator({ stage }) {
           <div key={i} className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce motion-reduce:animate-none" style={{ animationDelay: `${i * 0.15}s` }} />
         ))}
       </div>
-      <span className="text-sm text-muted-foreground">{stage === 'retrieving' ? 'Retrieving live evidence…' : 'Synthesizing a cited answer…'}</span>
+      <span className="text-sm text-muted-foreground">{stage === 'retrieving' ? 'Retrieving live evidence…' : 'Synthesizing a cited answer…'}{slow && ' This can take a minute or two when EYRA is busy. You can stop at any time.'}</span>
     </div>
   );
 }

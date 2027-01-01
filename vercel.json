@@ -132,6 +132,9 @@
     "api/discovery.js": {
       "maxDuration": 20
     },
+    "api/eyra.js": {
+      "maxDuration": 300
+    },
     "api/system.js": {
       "maxDuration": 30
     },
