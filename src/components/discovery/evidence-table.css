@@ -20,15 +20,15 @@
 .evidence-table tbody th a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .evidence-table small { display: block; margin-top: .3rem; font-size: .9rem; font-weight: 400; color: hsl(var(--muted-foreground)); }
 .evidence-table b { font-weight: 650; }
-.evidence-table td button { display: flex; color: hsl(var(--accent)); font-size: .95rem; }
+.evidence-table td[data-label] button { display: flex; color: hsl(var(--accent)); font-size: .95rem; }
 .evidence-table td button svg { transition: transform .15s; }
 .evidence-table td button[aria-expanded="true"] svg { transform: rotate(180deg); }
 .evidence-table .is-missing { color: hsl(var(--muted-foreground)); }
 .evidence-table .is-retracted { display: block; margin-top: .4rem; color: #b42318; }
 :root.dark .evidence-table .is-retracted { color: #ffa198; }
 .evidence-table .is-source td { padding: 0 0 1.25rem; border: 0; }
-.evidence-table dl { display: grid; gap: 1rem; padding: 1.1rem 1.25rem; border-radius: .75rem; background: hsl(var(--secondary)); }
-.evidence-table dt { font-weight: 650; }
+.evidence-table .is-source .source-trace { padding: 1.25rem 0 .5rem; }
+.evidence-table td q { background: var(--pen-finding); border-radius: .2em; padding: .1em .12em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .evidence-table-note { font-size: .9rem; }
 .evidence-table-more { margin-top: 1.25rem; }
 @media (max-width: 48rem) {

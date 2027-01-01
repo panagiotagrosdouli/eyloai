@@ -128,7 +128,7 @@ export default function EyraHome({ onSearch }) {
       <section className="home-stage">
         <div className="home-grid">
           <div className="home-main">
-            <p className="calm-greeting">{greeting.greeting}{firstName ? `, ${firstName}` : ''}</p>
+            <p className="calm-greeting">{greeting.greeting}</p>
             <h1 id="home-title">What would you like to explore today?</h1>
             <form onSubmit={submit} className="calm-composer">
               <fieldset className="home-modes">

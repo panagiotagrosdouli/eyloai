@@ -299,30 +299,9 @@ export default function Library() {
     <div className="eylo-page premium-library-page">
       {/* Header */}
       <header className="premium-library-header mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
         <h1 className="eylo-page-heading">Library</h1>
-        <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">Everything you saved.</p>
       </header>
 
-      <section aria-label="Library context" className="premium-library-context mb-6 rounded-2xl border border-border/70 bg-card/60 p-3 sm:flex sm:items-end sm:justify-between sm:gap-4">
-        <label className="min-w-0 flex-1 text-sm font-medium">Filter Library by project
-          <select aria-label="Filter Library by project" value={projectId} disabled={!projectsLoaded}
-            onChange={event => setSearchParams(current => {
-              const next = new URLSearchParams(current);
-              if (event.target.value) next.set('project_id', event.target.value); else next.delete('project_id');
-              next.delete('focus');
-              if (!focusedPaperId && searchTerm) next.set('q', searchTerm); else next.delete('q');
-              if (focusedPaperId) next.set('tab', 'papers');
-              return next;
-            })}
-            className="mt-2 block min-h-11 w-full max-w-xl rounded-xl border border-border bg-background/70 px-3 text-sm">
-            <option value="">All projects</option>
-            {projectId && !projects.some(project => project.id === projectId) && <option value={projectId}>Selected project</option>}
-            {projects.map(project => <option key={project.id} value={project.id}>{project.title || 'Untitled project'}</option>)}
-          </select>
-        </label>
-        {(projectId || focusedPaperId) && <Link to={allLibraryHref} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary underline sm:mt-0">Show entire Library</Link>}
-      </section>
       {scopeProject && <p role="status" className="mb-4 text-sm text-muted-foreground">Showing saved records linked to {scopeProject.title || 'this project'}. <Link to={'/literature-review?project_id=' + encodeURIComponent(scopeProject.id)} className="text-primary underline">Open review protocol</Link></p>}
       {focusedPaperId && <p role="status" className="mb-4 text-sm text-muted-foreground">Focused publication view. Cards and citation exports use this publication only. Open the entire Library to search or browse other saved records.</p>}
 
@@ -338,30 +317,29 @@ export default function Library() {
         </div>
       )}
 
-      {/* Counts describe loaded records, not an unmeasured library total. */}
-      {!focusedPaperId && <><p className="mb-2 text-xs text-muted-foreground">Loaded records in this view</p>
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-        {[
-          { key: 'papers', label: 'Saved Papers', value: counts.papers, icon: FileText, color: 'text-primary bg-primary/10' },
-          { key: 'researchers', label: 'Researchers', value: counts.researchers, icon: Users, color: 'text-accent bg-accent/10' },
-          { key: 'opportunities', label: 'Opportunities', value: counts.opportunities, icon: Award, color: 'text-chart-3 bg-chart-3/10' },
-        ].map(s => {
-          const Icon = s.icon;
-          return (
-            <div key={s.label} className="premium-library-metric p-4 rounded-xl border border-border bg-card text-center">
-              <div className={`w-8 h-8 rounded-lg ${s.color} flex items-center justify-center mx-auto mb-2`}>
-                <Icon size={14} />
-              </div>
-              <div className="font-bold text-xl font-heading">{loading || failedCollections.includes(s.key) ? '—' : `${s.value}${hasMore[s.key] ? '+' : ''}`}</div>
-              <div className="text-xs text-muted-foreground">{s.label}</div>
-            </div>
-          );
-        })}
-      </div></>}
-
-      {/* Search */}
+      {/* One toolbar: what you are looking at, then how to narrow it. */}
+      <div className="library-toolbar">
+      <section aria-label="Library context" className="library-scope">
+        <label className="min-w-0"><span>Project</span>
+          <select aria-label="Filter Library by project" value={projectId} disabled={!projectsLoaded}
+            onChange={event => setSearchParams(current => {
+              const next = new URLSearchParams(current);
+              if (event.target.value) next.set('project_id', event.target.value); else next.delete('project_id');
+              next.delete('focus');
+              if (!focusedPaperId && searchTerm) next.set('q', searchTerm); else next.delete('q');
+              if (focusedPaperId) next.set('tab', 'papers');
+              return next;
+            })}
+            className="block min-h-11 w-full rounded-xl border border-border bg-background/70 px-3 text-sm">
+            <option value="">All projects</option>
+            {projectId && !projects.some(project => project.id === projectId) && <option value={projectId}>Selected project</option>}
+            {projects.map(project => <option key={project.id} value={project.id}>{project.title || 'Untitled project'}</option>)}
+          </select>
+        </label>
+        {(projectId || focusedPaperId) && <Link to={allLibraryHref} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">Show entire Library</Link>}
+      </section>
       {!focusedPaperId && <>
-      <div className="premium-library-controls mb-6 rounded-2xl border border-border/70 bg-card/60 p-2.5 sm:p-3"><div className="relative max-w-xl">
+      <div className="library-search"><div className="relative">
         <label htmlFor="library-search" className="sr-only">Search saved library items</label>
         <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-[1.375rem] -translate-y-1/2 text-muted-foreground" />
         <input
@@ -374,9 +352,10 @@ export default function Library() {
         />
         {!loading && hasMore[tab] && <p role="status" className="mt-2 text-xs text-muted-foreground">Search covers the loaded {tab}. Load older records to include them in search results.</p>}
       </div>
+      </div>
 
       {/* Tabs */}
-      <div role="group" aria-label="Library collections" className="premium-tabstrip mt-2 flex max-w-full items-center gap-1 overflow-x-auto border-t border-border/60 pt-2">
+      <div role="group" aria-label="Library collections" className="library-tabs">
         {TABS.map(t => {
           const Icon = t.icon;
           return (
@@ -398,7 +377,8 @@ export default function Library() {
           );
         })}
       </div>
-      </div></>}
+      </>}
+      </div>
 
       {loading ? (
         <div role="status" aria-live="polite" className="flex items-center justify-center gap-3 py-20 text-sm text-muted-foreground">
@@ -409,9 +389,8 @@ export default function Library() {
           {/* Papers */}
           {tab === 'papers' && (
             <div className="space-y-3">
-              {user?.id && !projectId && !focusedPaperId && <ReferenceImportPreview key={scopeKey} />}
               {!failedCollections.includes('papers') && filteredPapers.length > 0 && (
-                <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3" aria-label="Export saved publications">
+                <section className="library-export" aria-label="Export saved publications">
                   <p className="text-xs leading-5 text-muted-foreground">
                     Export the {filteredPapers.length} currently filtered saved publication{filteredPapers.length === 1 ? '' : 's'}.
                     Metadata are not automatically Crossref-verified; only loaded records are included.
@@ -463,6 +442,7 @@ export default function Library() {
                   </div>
                 ))
               }
+              {user?.id && !projectId && !focusedPaperId && <ReferenceImportPreview key={scopeKey} />}
             </div>
           )}
 
