@@ -579,3 +579,19 @@ test('discovery proxy limits papers to those already published since a date', as
     globalThis.fetch = originalFetch;
   }
 });
+
+test('newest-first paper search leaves out placeholder dates in the future', async () => {
+  const previous = globalThis.fetch;
+  const filters = [];
+  globalThis.fetch = async url => {
+    filters.push(new URL(url).searchParams.get('filter'));
+    return new Response('{"results":[]}', { headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    for (const sort of ['recent', 'relevance']) {
+      await handler({ method: 'GET', query: { provider: 'openalex_works', q: `dated ${sort}`, limit: '5', sort } }, createResponse());
+    }
+    assert.match(filters[0], /^to_publication_date:\d{4}-\d\d-\d\d$/);
+    assert.equal(filters[1], null);
+  } finally { globalThis.fetch = previous; }
+});
