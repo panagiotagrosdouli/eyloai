@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STATUS, access, answerPrompt, buildDraft, canvasPaperId, canvasPapers, canvasSnapshot, checkClaims, checkSynthesis, readSnapshot, readableSources, relevance, synthesisPrompt } from '../src/lib/canvas-synthesis.mjs';
+import { STATUS, access, answerPrompt, buildDraft, canvasPaperId, canvasPapers, canvasSnapshot, checkClaims, checkSynthesis, markQuote, readSnapshot, readableSources, relevance, synthesisPrompt, topicAnswer, topicTerms } from '../src/lib/canvas-synthesis.mjs';
 import { buildPassages } from '../src/lib/pdf-evidence.mjs';
+import { compactQuery } from '../src/lib/eyra-retrieval-plan.mjs';
 import { compileManuscript } from '../src/lib/paper-citations.mjs';
 
 const papers = canvasPapers([
@@ -77,4 +78,26 @@ test('relevance and access say only what the record shows', () => {
   assert.equal(access(two), 'abstract');
   assert.equal(access({ title: 'x' }), 'record');
   assert.equal(readableSources([{ id: 'a', title: 'x' }, two]).length, 1);
+});
+
+test('a quotation is marked inside its abstract', () => {
+  assert.deepEqual(markQuote('We saw that longer  sleep helped. End', 'Longer sleep helped'), ['We saw that ', 'longer  sleep helped', '. End']);
+  assert.deepEqual(markQuote('Nothing here', 'other words'), ['Nothing here', '', '']);
+});
+
+test('a question is searched by its topic, and exact searches are left alone', () => {
+  assert.equal(topicTerms('Does sleep improve memory in adults?'), 'sleep memory adults');
+  assert.equal(topicTerms('What is the role of CRISPR-Cas9 in HIV treatment?'), 'CRISPR-Cas9 HIV treatment');
+  assert.equal(topicTerms('10.1000/xyz?'), '10.1000/xyz?');
+  assert.equal(topicTerms('improve memory'), 'improve memory');
+  assert.equal(topicTerms('Does it work?'), 'Does it work?');
+});
+
+test('Greek questions reach English indexes, and a translation must be search words', () => {
+  assert.equal(compactQuery('Βελτιώνει ο ύπνος τη μνήμη στους ενήλικες;', ''), 'sleep memory adults');
+  assert.equal(compactQuery('Μειώνει η μεσογειακή διατροφή τον κίνδυνο καρδιαγγειακών;', ''), 'mediterranean diet risk cardiovascular');
+  assert.doesNotMatch(compactQuery('Ποιες ζώνες ασφαλείας υπάρχουν;', ''), /animals/);
+  assert.equal(topicAnswer({ terms: 'sleep, memory; adults' }), 'sleep memory adults');
+  assert.equal(topicAnswer({ terms: 'ύπνος μνήμη' }), '');
+  assert.equal(topicAnswer(null), '');
 });

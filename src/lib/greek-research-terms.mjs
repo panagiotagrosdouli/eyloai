@@ -12,6 +12,10 @@ const PHRASES = [
   ['κοινωνικ\\S* δικτυ', 'social networks'], ['μεσ\\S* κοινωνικης δικτυωσης', 'social media'],
   ['αυτονομ\\S* οχημ', 'autonomous vehicles'], ['κυβερνο\\s?ασφαλει', 'cybersecurity'],
   ['τεχνολογι\\S* εφοδιαστικης αλυσιδας|εφοδιαστικ\\S* αλυσιδ', 'supply chain'],
+  ['μεσογειακ\\S* διατροφ|μεσογειακ\\S* διαιτ', 'mediterranean diet'], ['ποσιμ\\S* νερ', 'drinking water'], ['φυσικη\\S* δραστηριοτητ', 'physical activity'],
+  ['σωματικ\\S* βαρ', 'body weight'], ['αρτηριακ\\S* πιεσ', 'blood pressure'], ['καρδιακ\\S* ανεπαρκει', 'heart failure'], ['εγκεφαλικ\\S* επεισοδι', 'stroke'],
+  ['εντερικ\\S* μικροβι', 'gut microbiome'], ['κλινικ\\S* δοκιμ', 'clinical trials'], ['εξ αποστασεως εκπαιδευσ|τηλεκπαιδευσ', 'distance education'], ['ποιοτητα\\S* ζωησ', 'quality of life'],
+  ['οθον\\S* κινητ|εξυπν\\S* κινητ', 'smartphone'], ['αγορα\\S* εργασιασ', 'labour market'],
 ];
 
 const STEMS = Object.entries({
@@ -37,11 +41,19 @@ const STEMS = Object.entries({
   κατασκευ: 'construction', μεταφορ: 'transport', οχημα: 'vehicles', οχηματ: 'vehicles', κυκλοφορ: 'traffic', πεζ: 'pedestrian', αεροναυ: 'aerospace',
   διαστημ: 'space', ασφαλει: 'safety', ιδιωτικοτητ: 'privacy', αποτελεσματικοτητ: 'effectiveness', επιδρασ: 'effects', επιπτωσ: 'impact',
   παραγοντ: 'factors', προληψ: 'prevention', αξιολογησ: 'evaluation', καινοτομ: 'innovation', βιωσιμοτητ: 'sustainability', βιωσιμ: 'sustainable',
+  ενηλικ: 'adults', βρεφ: 'infants', νεογν: 'newborn', νεοι: 'young people', νεων: 'young people', ανδρ: 'men', γονε: 'parents', οικογενει: 'family', δασκαλ: 'teachers', καταναλωτ: 'consumers',
+  κινδυν: 'risk', θνησιμοτητ: 'mortality', θνητοτητ: 'mortality', επιβιωσ: 'survival', συμπτωμ: 'symptoms', λοιμωξ: 'infection', φλεγμον: 'inflammation', πονο: 'pain', πονω: 'pain', πονου: 'pain', τραυμ: 'trauma', καπνισμ: 'smoking', αλκοολ: 'alcohol',
+  καρδιαγγειακ: 'cardiovascular', αναπνευστικ: 'respiratory', πνευμον: 'lung', ηπατ: 'liver', νεφρ: 'kidney', μαστου: 'breast', μαστο: 'breast', μαστιχ: 'mastic', δερματ: 'skin', οστε: 'bone', μυικ: 'muscle', εντερ: 'gut', μικροβι: 'microbiome', ορμον: 'hormones', ινσουλιν: 'insulin', βιταμιν: 'vitamin', χοληστερ: 'cholesterol',
+  καφε: 'coffee', ζαχαρ: 'sugar', τροφιμ: 'food', διαιτ: 'diet', νηστει: 'fasting', αθλητ: 'athletes', προπονησ: 'training', διαλογισμ: 'meditation', μουσικ: 'music',
+  γνωστικ: 'cognitive', προσοχ: 'attention', συναισθημ: 'emotion', μοναξι: 'loneliness', εξαρτησ: 'addiction', συμπεριφορ: 'behavior', κινητρ: 'motivation', επιδοσ: 'performance', παραγωγικοτητ: 'productivity', αναγνωσ: 'reading', εξετασ: 'examination',
+  ανιχνευ: 'detection', μετρησ: 'measurement', αποβλητ: 'waste', ανακυκλωσ: 'recycling', πλαστικ: 'plastic', εκπομπ: 'emissions', ανθρακ: 'carbon', ξηρασ: 'drought', πλημμυρ: 'flood', εδαφ: 'soil', φυτ: 'plants', ζωα: 'animals', ζωων: 'animals', ελαιολαδ: 'olive oil',
+  τηλεργασι: 'remote work', εργασι: 'work', ανεργι: 'unemployment', πληθωρισμ: 'inflation', φτωχει: 'poverty', εισοδημ: 'income', δημοκρατι: 'democracy', εκλογ: 'elections', παραπληροφορησ: 'misinformation', εμπιστοσυν: 'trust', διαδικτυ: 'internet',
 }).sort(([left], [right]) => right.length - left.length);
 
 const GREEK_STOP = new Set(('ο η το οι τα του της των τον την τη στο στη στην στον στους στις στα σε με για απο προς κατα μετα χωρις ως αν να θα και κι η ειτε ουτε αλλα ομως οτι πως που ποιο ποια ποιος ποιοι ποιες τι γιατι ποτε '
   + 'ειναι ηταν εχει εχουν εχω υπαρχει υπαρχουν μπορει μπορεις μπορω θελω θελεις πρεπει κανει κανω ενα μια ενας εναν μιας ενος δυο τρεις τρια αυτο αυτη αυτα αυτες αυτος μου σου μας σας τους τις '
   + 'απαντησε απαντηση εξηγησε εξηγησ πες δειξε δωσε βρες γραψε κανε ψαξε αναζητησε συγκρινε περιεγραψε συνοψισε βοηθησε παρακαλω προτασεις προταση λογια συντομα αναλυτικα απλα ελληνικα αγγλικα σχετικα σχετικες σχετικη προσφατες προσφατα προσφατη νεες νεα '
+  + 'βελτιωνει βελτιωνουν βελτιωσει βοηθα βοηθαει βοηθουν μειωνει μειωνουν μειωσει αυξανει αυξανουν αυξησει επηρεαζει επηρεαζουν επηρεασει προκαλει προκαλουν συνδεεται συνδεονται σχετιζεται σχετιζονται σχεση ρολος ρολο αλλαζει αλλαζουν λειτουργει λειτουργουν χρησιμοποιουμε χρησιμοποιειται χρηση μεταξυ αναμεσα καλυτερη καλυτερο καλυτερα καλυτερος καλυτερες αποτελεσματικη αποτελεσματικο αποτελεσματικα αποτελεσματικες '
   + 'λεει λενε δειχνουν δειχνει αναφερουν ξερουμε γνωριζουμε πιο πολυ ολα ολες καλα').split(' '));
 
 const plain = value => String(value || '').toLocaleLowerCase('el').normalize('NFD').replace(/\p{M}/gu, '').replace(/ς/gu, 'σ');

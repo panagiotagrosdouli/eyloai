@@ -19,6 +19,7 @@
     "test:e2e:session": "node tests/e2e-session-boundary.mjs",
     "test:e2e:paper": "node tests/e2e-paper-writing.mjs",
     "test:e2e:pdf": "node tests/e2e-pdf-reader.mjs",
+    "test:e2e:canvas": "node tests/e2e-research-canvas.mjs",
     "test:e2e:import": "node tests/e2e-reference-import.mjs",
     "test:e2e:shared": "node tests/e2e-shared-documents.mjs",
     "test:e2e:stance": "node tests/e2e-evidence-stance.mjs",
