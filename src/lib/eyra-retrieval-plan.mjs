@@ -91,8 +91,12 @@ export function shouldRetrieve(content, mode) {
 
 const KNOWN_GREEK = new Map([...GREEK_TO_ENGLISH].map(([word, english]) => [word.replace(/ς/gu, 'σ'), english]));
 
+/** English search words for a question in Greek or Greeklish; null for any other text. */
+export const englishTopic = content => /["“”]/.test(String(content)) ? null
+  : greekTopicTerms(content, word => KNOWN_GREEK.get(word) || GREEKLISH_TO_ENGLISH.get(word));
+
 export function compactQuery(content, workspaceContext) {
-  const topic = greekTopicTerms(content, word => KNOWN_GREEK.get(word) || GREEKLISH_TO_ENGLISH.get(word));
+  const topic = englishTopic(content);
   if (topic) return topic.slice(0, 280);
   const tokens = normalizedText(content).match(/[\p{L}\p{M}]+/gu) || [];
   const expansions = [...new Set(tokens.flatMap(token => {

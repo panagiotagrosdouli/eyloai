@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankPaperRecords } from '../src/lib/eyra-api.js';
+import { rankPaperRecords, searchAllPapersWithStatus } from '../src/lib/eyra-api.js';
 import { compactQuery } from '../src/lib/eyra-retrieval-plan.mjs';
 import { buildScholarlyQuery } from '../src/lib/scholarly-query.mjs';
 
@@ -24,4 +24,17 @@ test('everyday Greek and Greeklish questions become English topics', () => {
     ['How does sleep affect memory?', /^How does sleep affect memory\?$/],
     ['¿Cómo afecta el sueño a la memoria?', /^¿Cómo/],
   ]) assert.match(compactQuery(question, ''), words, question);
+});
+
+test('the shared search sends the English topic of a Greek question to every index', async () => {
+  const original = globalThis.fetch, asked = [];
+  globalThis.fetch = async url => { asked.push(decodeURIComponent(String(url).replace(/\+/g, ' '))); return Response.json({}); };
+  try {
+    const greek = await searchAllPapersWithStatus('Βελτιώνει ο ύπνος τη μνήμη στους ενήλικες;', { proxyBaseUrl: 'https://eylo.test/api/discovery' });
+    assert.equal(greek.searched_as, 'sleep memory adults');
+    assert.ok(asked.length >= 4);
+    for (const url of asked) { assert.match(url, /sleep/); assert.doesNotMatch(url, /\p{Script=Greek}/u); }
+    const english = await searchAllPapersWithStatus('sleep memory', { proxyBaseUrl: 'https://eylo.test/api/discovery' });
+    assert.equal(english.searched_as, '');
+  } finally { globalThis.fetch = original; }
 });

@@ -100,6 +100,7 @@ export default function PublicDiscovery() {
   const [loading, setLoading] = useState(refined);
   const [error, setError] = useState('');
   const [sourceStatus, setSourceStatus] = useState([]);
+  const [searchedAs, setSearchedAs] = useState('');
   const sourceSessionRef = useRef(null);
   const retryMissing = useRef(false);
   const [retrying, setRetrying] = useState(false);
@@ -214,7 +215,7 @@ export default function PublicDiscovery() {
 
       const paperBundle = paperResult.status === 'fulfilled'
         ? paperResult.value
-        : { papers: [], source_status: [
+        : { papers: [], searched_as: '', europe_pmc_cursor: null, source_status: [
             { id: 'paper_indexes', label: 'Scholarly paper indexes', status: 'unavailable', count: 0 },
           ] };
       const researchers = researcherResult.status === 'fulfilled' ? researcherResult.value : [];
@@ -241,6 +242,7 @@ export default function PublicDiscovery() {
       if (reuse && paperResult.status === 'rejected') throw new Error('Retry failed');
       setError('');
       setSourceStatus(nextSourceStatus);
+      setSearchedAs(paperBundle.searched_as || '');
       setData(previous => reuse
         ? { ...nextData, papers: retainDiscoveryPapers(previous.papers, nextData.papers) }
         : nextData);
@@ -512,6 +514,7 @@ export default function PublicDiscovery() {
               <div className="relative">
                 <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--company-muted)]"><ShieldCheck size={12} /> Source-linked discovery results</div>
                 <h1 className="mt-2 break-words text-2xl font-bold tracking-tight sm:text-4xl">{initialQuery}</h1>
+                {searchedAs && <p lang="el" translate="no" className="mt-2 text-sm text-[var(--company-muted)]">Οι βάσεις είναι κυρίως στα αγγλικά. Αναζητήθηκε ως: <strong>{searchedAs}</strong></p>}
                 <p className="mt-4 text-xs text-[var(--company-muted)]">{level} · {goal} · {recency.replace('_', ' ')}</p>
                 <div className="mt-3 flex flex-wrap gap-2">{sourceIndexes.map(source => <span key={source} className="rounded-full border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-1.5 text-[10px] text-[var(--company-muted)]">{source}</span>)}</div>
                 <p className="mt-4 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-4 py-3 text-xs leading-6 text-[var(--company-muted)]">{data.papers.length} deduplicated papers · {data.researchers.length} researchers · {data.institutions.length} institutions</p>
@@ -535,7 +538,7 @@ export default function PublicDiscovery() {
               </div>
             </section>
 
-            <EvidenceTable papers={data.papers} query={initialQuery} />
+            <EvidenceTable papers={data.papers} query={searchedAs || initialQuery} />
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Your entry point" title="Start here" description="Selected as an intelligible entry path for your level; survey and overview records are preferred when available." papers={groups.start} />
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Frontier scan" title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
