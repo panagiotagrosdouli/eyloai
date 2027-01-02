@@ -434,7 +434,7 @@ try:
     if bundle_replay:
         # The read-only hosted snapshot predates this additive table; canonical
         # replay verifies it separately in its own migration-specific fixture.
-        restoration_excluded_tables = {'eylo_api_token_events', 'eyra_memory_preferences', 'eyra_memories'}
+        restoration_excluded_tables = {'eylo_api_token_events', 'eyra_memory_preferences', 'eyra_memories', 'shared_documents', 'shared_document_members', 'shared_document_versions', 'shared_document_comments'}
         export_tables = [table for table in export_tables if table not in restoration_excluded_tables]
         private_tables = [table for table in private_tables if table not in restoration_excluded_tables]
     private_list = ','.join("'" + table + "'" for table in private_tables)
