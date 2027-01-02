@@ -76,7 +76,7 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
     <form onSubmit={handleSubmit} className="bg-card border border-border rounded-2xl p-6 space-y-4">
       <div className="flex items-center justify-between mb-2">
         <h2 className="font-heading font-bold text-base">{initial.id ? 'Edit Meeting Plan' : 'Plan a Meeting'}</h2>
-        <button type="button" onClick={onCancel} className="p-1.5 rounded-lg hover:bg-secondary transition-colors">
+        <button type="button" aria-label="Close" onClick={onCancel} className="p-1.5 rounded-lg hover:bg-secondary transition-colors">
           <X size={15} className="text-muted-foreground" />
         </button>
       </div>
@@ -97,14 +97,14 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Call Type</label>
-          <select value={form.call_type} onChange={e => set('call_type', e.target.value)}
+          <select aria-label="Call Type" value={form.call_type} onChange={e => set('call_type', e.target.value)}
             className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40">
             {CALL_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
         <div>
           <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Linked Project</label>
-          <select value={form.project_id} onChange={e => handleProjectChange(e.target.value)}
+          <select aria-label="Project" value={form.project_id} onChange={e => handleProjectChange(e.target.value)}
             className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40">
             <option value="">— None —</option>
             {projects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
@@ -116,24 +116,24 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
       <div className="grid grid-cols-3 gap-3">
         <div>
           <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Date *</label>
-          <input required type="date" value={form.date} onChange={e => set('date', e.target.value)}
+          <input aria-label="Date" required type="date" value={form.date} onChange={e => set('date', e.target.value)}
             className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
         </div>
         <div>
           <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Time</label>
-          <input type="time" value={form.time} onChange={e => set('time', e.target.value)}
+          <input aria-label="Time" type="time" value={form.time} onChange={e => set('time', e.target.value)}
             className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
         </div>
         <div>
           <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Duration (min)</label>
-          <input type="number" min="1" max="1440" value={form.duration_minutes} onChange={e => set('duration_minutes', e.target.value === '' ? '' : Number(e.target.value))}
+          <input aria-label="Duration (minutes)" type="number" min="1" max="1440" value={form.duration_minutes} onChange={e => set('duration_minutes', e.target.value === '' ? '' : Number(e.target.value))}
             className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
         </div>
       </div>
 
       <div>
         <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Personal plan status</label>
-        <select value={form.status || 'scheduled'} onChange={e => set('status', e.target.value)}
+        <select aria-label="Status" value={form.status || 'scheduled'} onChange={e => set('status', e.target.value)}
           className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40">
           <option value="scheduled">Planned</option>
           <option value="in_progress">In progress</option>
@@ -145,7 +145,7 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
       {form.call_type === 'phd_supervision' && (
         <div className="rounded-xl border border-border p-3">
           <label className="mb-1 block text-xs font-semibold">Supervisor invitation status (manually tracked)</label>
-          <select value={form.invitation_status || 'not_sent'} onChange={e => set('invitation_status', e.target.value)}
+          <select aria-label="Invitation status" value={form.invitation_status || 'not_sent'} onChange={e => set('invitation_status', e.target.value)}
             className="w-full rounded-lg border border-border bg-secondary px-3 py-2 text-sm">
             <option value="not_sent">Draft only — not sent</option>
             <option value="awaiting_reply">I sent the request — awaiting reply</option>

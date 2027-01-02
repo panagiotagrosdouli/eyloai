@@ -299,7 +299,7 @@ export default function WhileYouWereAway({ projects, searchHistory }) {
                         {p.why_relevant && <p className="text-[9px] text-primary mt-0.5">{p.why_relevant}</p>}
                       </div>
                       {p.url && (
-                        <a href={p.url} target="_blank" rel="noopener noreferrer"
+                        <a href={p.url} aria-label={`Open original source: ${p.title}`} target="_blank" rel="noopener noreferrer"
                           className="p-1 rounded hover:bg-secondary transition-colors flex-shrink-0">
                           <ExternalLink size={10} className="text-muted-foreground" />
                         </a>
@@ -325,7 +325,7 @@ export default function WhileYouWereAway({ projects, searchHistory }) {
                         <p className="text-[10px] text-muted-foreground">{r.institution}{r.works_count == null ? '' : ` · ${r.works_count} works`}</p>
                       </div>
                       {r.profile_url && (
-                        <a href={r.profile_url} target="_blank" rel="noopener noreferrer"
+                        <a href={r.profile_url} aria-label={`Open original source: ${r.name}`} target="_blank" rel="noopener noreferrer"
                           className="p-1 rounded hover:bg-secondary transition-colors flex-shrink-0">
                           <ExternalLink size={10} className="text-muted-foreground" />
                         </a>

@@ -168,7 +168,7 @@ Do NOT invent papers, researcher names, or statistics not in the data above.`,
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {report && !loading && (
-            <button onClick={(e) => { e.stopPropagation(); refresh(); }}
+            <button type="button" aria-label="Refresh" onClick={(e) => { e.stopPropagation(); refresh(); }}
               className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground transition-colors">
               <RefreshCw size={12} />
             </button>
@@ -230,7 +230,7 @@ Do NOT invent papers, researcher names, or statistics not in the data above.`,
                         <p className="text-[10px] text-muted-foreground">{p.authors?.slice(0, 50)} · {p.year} · {p.cited_by_count} citations</p>
                       </div>
                       {p.url && (
-                        <a href={p.url} target="_blank" rel="noopener noreferrer"
+                        <a href={p.url} aria-label={`Open original source: ${p.title}`} target="_blank" rel="noopener noreferrer"
                           className="p-1 rounded hover:bg-secondary transition-colors flex-shrink-0">
                           <ExternalLink size={10} className="text-muted-foreground" />
                         </a>
