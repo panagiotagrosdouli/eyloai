@@ -52,7 +52,8 @@ export async function withEylo(name, run) {
         // Returning false from `handle` falls back to the in-memory rows.
         if (handle) { const handled = handle(route, { url, method: request.method(), body: request.postDataJSON?.() ?? null, wantsOne }); if (handled !== false) return handled; }
         if (request.method() === 'POST') {
-          const body = request.postDataJSON(), item = { ...entityRow(crypto.randomUUID(), {}), ...(Array.isArray(body) ? body[0] : body) };
+          let sent = {}; try { sent = request.postDataJSON(); } catch { /* a file upload */ }
+          const body = sent, item = { ...entityRow(crypto.randomUUID(), {}), ...(Array.isArray(body) ? body[0] : body) };
           rows.push(item); writes.push({ method: 'POST', table, item });
           return json(route, wantsOne ? item : [item], 201);
         }

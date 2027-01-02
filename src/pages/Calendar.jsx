@@ -13,8 +13,8 @@ const copy = item => ({ ...EMPTY, ...(item || {}), start_at: item?.all_day ? ite
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 
-function defaultEditor() {
-  const start = new Date();
+function defaultEditor(from = new Date()) {
+  const start = new Date(from);
   start.setMinutes(Math.ceil(start.getMinutes() / 15) * 15, 0, 0);
   const end = new Date(start.getTime() + 60 * 60_000);
   const local = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -41,8 +41,8 @@ function OwnedCalendar({ user }) {
   const [projects, setProjects] = useState([]);
   const [dated, setDated] = useState({ tasks: [], meetings: [] });
   const [selected, setSelected] = useState(null);
-  const [editor, setEditor] = useState(defaultEditor);
-  const [baseline, setBaseline] = useState(defaultEditor);
+  const [editor, setEditor] = useState(() => defaultEditor());
+  const [baseline, setBaseline] = useState(() => defaultEditor());
   const [viewDate, setViewDate] = useState(() => new Date());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -103,11 +103,11 @@ function OwnedCalendar({ user }) {
     next.delete('focus');
     setParams(next, { replace: true });
   };
-  const create = () => {
+  const create = (day = 0) => {
     if (operationRef.current || loading || targetLoadingRef.current) return;
     if (dirty && !window.confirm('Discard unsaved event changes?')) return;
     clearFocus();
-    const value = defaultEditor(); setSelected(null); setEditor(value); setBaseline(value); setError(''); setNotice('New event. Save to add it to your calendar.');
+    const value = day ? defaultEditor(new Date(viewDate.getFullYear(), viewDate.getMonth(), day, 9)) : defaultEditor(); setSelected(null); setEditor(value); setBaseline(value); setError(''); setNotice('New event. Save to add it to your calendar.');
   };
   const choose = event => {
     if (operationRef.current || loading || targetLoadingRef.current) return;
@@ -209,7 +209,7 @@ function OwnedCalendar({ user }) {
   };
 
   return <div className="eylo-page premium-calendar-page max-w-7xl">
-    <header className="mb-10 flex flex-wrap items-start justify-between gap-4"><div><p className="eylo-eyebrow">Personal workspace</p><h1 className="eylo-page-heading">Calendar</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Events, deadlines and meetings together. External calendar sync is not connected.</p></div><button type="button" onClick={create} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Plus size={16} aria-hidden="true"/>New event</button></header>
+    <header className="mb-10 flex flex-wrap items-start justify-between gap-4"><div><p className="eylo-eyebrow">Personal workspace</p><h1 className="eylo-page-heading">Calendar</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Events, deadlines and meetings together. External calendar sync is not connected.</p></div><button type="button" onClick={() => create()} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Plus size={16} aria-hidden="true"/>New event</button></header>
     {error && <div role="alert" className="mb-4 flex justify-between gap-3 rounded-lg border border-destructive/30 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={reload} disabled={saving || loading || loadingTarget} className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Reload</button></div>}
     {events.length >= 1000 && <p role="status" className="mb-4 text-xs text-muted-foreground">Showing up to 1,000 recently updated events. Calendar coverage may be incomplete.</p>}
     {loadingTarget && <p role="status" aria-live="polite" className="mb-4 text-sm text-muted-foreground">Opening requested event…</p>}
@@ -219,7 +219,7 @@ function OwnedCalendar({ user }) {
       <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm" aria-label="Monthly calendar">
         <div className="mb-4 flex items-center justify-between"><button type="button" aria-label="Previous month" onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))} className="grid h-9 w-9 place-items-center rounded-lg border border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><ChevronLeft size={17} aria-hidden="true"/></button><h2 className="font-semibold">{new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewDate)}</h2><button type="button" aria-label="Next month" onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))} className="grid h-9 w-9 place-items-center rounded-lg border border-border"><ChevronRight size={17} aria-hidden="true"/></button></div>
         <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted-foreground">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day => <div key={day} className="py-2">{day}</div>)}</div>
-        <div className="grid grid-cols-7 gap-1">{Array.from({ length: startMonth }, (_, i) => <span key={`empty-${i}`} aria-hidden="true"/>)}{Array.from({ length: days }, (_, i) => { const day = i + 1; const count = monthEvents.filter(event => eventOccursOnDay(event, viewDate.getFullYear(), viewDate.getMonth(), day)).length; const due = monthDates.filter(item => Number(item.day.slice(8)) === day).length; return <button key={day} type="button" onClick={() => { const event = monthEvents.find(item => eventOccursOnDay(item, viewDate.getFullYear(), viewDate.getMonth(), day)); if (event) choose(event); }} aria-label={`${day}, ${count} events${due ? `, ${due} due` : ''}`} className={`min-h-14 rounded-xl border text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${count ? 'border-primary/30 bg-primary/5 font-semibold text-primary' : 'border-transparent hover:border-border'}`}>{day}{count > 0 && <span className="block text-[10px]">{count} event{count === 1 ? '' : 's'}</span>}{due > 0 && <span className="block text-[11px] text-foreground">{due} due</span>}</button>; })}</div>
+        <div className="grid grid-cols-7 gap-1">{Array.from({ length: startMonth }, (_, i) => <span key={`empty-${i}`} aria-hidden="true"/>)}{Array.from({ length: days }, (_, i) => { const day = i + 1; const count = monthEvents.filter(event => eventOccursOnDay(event, viewDate.getFullYear(), viewDate.getMonth(), day)).length; const due = monthDates.filter(item => Number(item.day.slice(8)) === day).length; return <button key={day} type="button" onClick={() => { const event = monthEvents.find(item => eventOccursOnDay(item, viewDate.getFullYear(), viewDate.getMonth(), day)); if (event) choose(event); else create(day); }} aria-label={`${day}, ${count} events${due ? `, ${due} due` : ''}`} className={`min-h-14 rounded-xl border text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${count ? 'border-primary/30 bg-primary/5 font-semibold text-primary' : 'border-transparent hover:border-border'}`}>{day}{count > 0 && <span className="block text-[10px]">{count} event{count === 1 ? '' : 's'}</span>}{due > 0 && <span className="block text-[11px] text-foreground">{due} due</span>}</button>; })}</div>
         <CalendarInterchange events={monthEvents} owner={user.id} disabled={loading || saving || loadingTarget || Boolean(error)} />
         <h2 className="mb-3 mt-6 flex items-center gap-2 text-sm font-semibold"><CalendarDays size={15} aria-hidden="true"/>Events this month ({monthEvents.length})</h2>
         {loading ? <p role="status" className="py-5 text-center text-sm text-muted-foreground">Loading events…</p> : monthEvents.length ? <ul className="space-y-2">{monthEvents.map(event => <li key={event.id}><button type="button" onClick={() => choose(event)} className={`w-full rounded-xl border p-3.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected?.id === event.id ? 'border-primary/40 bg-primary/5' : 'border-border hover:bg-secondary/50'}`}><span className="font-medium">{event.title}</span><span className="mt-1 block text-xs text-muted-foreground">{calendarEventLabel(event)} · {event.project_title || 'Personal'}</span></button></li>)}</ul> : <p className="py-5 text-center text-sm text-muted-foreground">No events in this month.</p>}

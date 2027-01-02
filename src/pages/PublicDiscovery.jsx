@@ -309,7 +309,7 @@ export default function PublicDiscovery() {
     if (value) {
       setActivePanel('discover');
       setParams({ q: value, level, goal, recency });
-    }
+    } else event.currentTarget.querySelector('input').focus();
   };
 
   const runGuidedSearch = request => {
@@ -371,7 +371,7 @@ export default function PublicDiscovery() {
             <Search className="ml-3 text-muted-foreground" size={15} />
             <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Research topic" className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm" placeholder="Ask anything: topic, question or researcher…" />
             <VoiceSearchButton onTranscript={text => setQuery(text)} />
-            <button type="submit" className="rounded-lg company-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--company-soft)]">Refine</button>
+            <button type="submit" className="rounded-lg company-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--company-soft)]">Search</button>
           </form>
           <Link to={workspaceHref} className="hidden min-h-11 shrink-0 items-center rounded-xl bg-[var(--company-soft)] px-4 py-2 text-sm font-semibold text-[var(--company-muted)] sm:inline-flex">{workspaceLabel}</Link>
           <div className="ml-auto flex items-center gap-2 sm:ml-0"><LanguageSelect className="is-compact" /><ThemeToggle /></div>

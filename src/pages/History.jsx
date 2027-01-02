@@ -182,6 +182,8 @@ function OwnedHistory({ ownerId }) {
           return (
             <button
               key={t.key}
+              type="button"
+              aria-pressed={activeTab === t.key}
               onClick={() => setActiveTab(t.key)}
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-all border-b-2 -mb-px ${
                 activeTab === t.key

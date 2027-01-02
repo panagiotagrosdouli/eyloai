@@ -99,6 +99,10 @@ await withEylo('homecontrols', async ({ host, signIn }) => {
       }
       console.log(`  ${entries.length} menu and tool entries open`);
     }
+    // An empty calendar day starts an event on that day.
+    await page.goto(`${host}/calendar`);
+    await page.getByRole('button', { name: /^15, 0 events/ }).click();
+    assert.match(await page.locator('input[type="datetime-local"]').first().inputValue(), /-15T09:00$/);
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`PASS ${width}px: ${links.length} links, search history, modes and EYRA from Home`);
