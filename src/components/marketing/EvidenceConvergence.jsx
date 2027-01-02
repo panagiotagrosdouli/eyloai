@@ -30,7 +30,7 @@ export default function EvidenceConvergence({ label }) {
       </svg>
       <span className="convergence-mark"><img src={`${import.meta.env.BASE_URL}brand/eyra-identity-light.webp`} alt="" width="480" height="162" decoding="async" /></span>
     </figure>
-    <svg className="convergence-out" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0 C 100 75, 0 25, 0 100" /></svg>
+    <svg className="convergence-out" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0 C 100 90, 0 50, 0 100" /></svg>
     </>
   );
 }
