@@ -11,10 +11,14 @@ test('team planner invalidates results on actual project or query change', () =>
   assert.match(source, /if \(saveRef.current\) return;\s*invalidateTeamContext\(\);\s*setQuery\(e.target.value\)/);
 });
 
+test('team planner searches a project by its topic, not by its full goal text', () => {
+  assert.match(source, /projectSearchTerms\(project\)\) \|\| searchQuery;/);
+});
+
 test('team analysis scopes EYRA and retrieval to the initiating request and account', () => {
   assert.match(source, /buildRequest.current === controller && !signal.aborted/);
-  assert.match(source, /searchOpenAlexAuthors\(searchQuery, 8, \{ signal, throwOnError: true \}\)/);
-  assert.match(source, /searchOpenAlexInstitutions\(searchQuery, 5, \{ signal, throwOnError: true, publicationFallback: true \}\)/);
+  assert.match(source, /searchOpenAlexAuthors\(topicQuery, 8, \{ signal, throwOnError: true \}\)/);
+  assert.match(source, /searchOpenAlexInstitutions\(topicQuery, 5, \{ signal, throwOnError: true, publicationFallback: true \}\)/);
   assert.match(source, /InvokeLLM\(\{\s*expected_user_id: ownerId,\s*signal,/);
   assert.match(source, /await getUsableSession\(\{ required: true, validate: true, expectedUserId: ownerId, signal \}\);\s*if \(!isCurrent\(\)\) return;\s*setTeam/);
   assert.match(source, /finally \{\s*if \(buildRequest.current === controller\)/);
