@@ -2,6 +2,7 @@ import { PROJECT_DESTINATIONS, productNames } from './product-destinations.mjs';
 import { PRODUCT_TOOLS } from "./product-registry.mjs";
 
 export const DIRECT_TOOLS = [
+  { slug: 'research-canvas', title: 'Research Canvas', description: 'Move from a research question to evidence-linked papers and a draft.', href: '/research-canvas', category: 'Research' },
   { slug: 'research-journey', title: 'Research journey', description: 'Connect a question, saved evidence, review methods and thesis writing.', href: '/research-journey', category: 'Research' },
   ...PROJECT_DESTINATIONS,
   { slug: 'home', title: 'Personal dashboard', description: 'Return to your workspace and daily priorities.', href: '/home', category: 'Workspace' },
