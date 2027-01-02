@@ -52,7 +52,7 @@ export default function ResearchBattlefield() {
     // Providers fail independently: absence of a response is not evidence of zero research.
     const results = await Promise.allSettled([
       searchOpenAlexAuthors(searchQuery, 10, { throwOnError: true }),
-      searchOpenAlexInstitutions(searchQuery, 6, { throwOnError: true }),
+      searchOpenAlexInstitutions(searchQuery, 6, { throwOnError: true, publicationFallback: true }),
       searchOpenAlexWorks(searchQuery, 8, 'relevance', { throwOnError: true }),
       searchFundingOpportunities(searchQuery, 6),
     ]);
@@ -207,7 +207,7 @@ Funding records are retrieved separately from an official source. Do not generat
       </div>
 
       {analysisError && !loading && (
-        <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">
+        <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-700 dark:text-red-300">
           <span>Research landscape could not load: {analysisError}</span>
           <button type="button" onClick={() => analyze(query)} className="rounded-lg border border-red-500/30 px-3 py-2 font-medium hover:bg-red-500/10">Retry analysis</button>
         </div>
@@ -242,13 +242,13 @@ Funding records are retrieved separately from an official source. Do not generat
           </div>
 
           {sourceWarning && (
-            <div role="status" className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5 text-xs text-amber-300">
+            <div role="status" className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5 text-xs text-amber-800 dark:text-amber-300">
               {sourceWarning}
             </div>
           )}
 
           {report.ai_error && (
-            <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5 text-xs text-amber-300">
+            <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5 text-xs text-amber-800 dark:text-amber-300">
               {report.ai_error}
             </div>
           )}
@@ -338,9 +338,9 @@ Funding records are retrieved separately from an official source. Do not generat
                           <p className="text-sm font-semibold text-foreground">{inst.name}</p>
                           <p className="text-xs text-muted-foreground">{inst.country} · {inst.type}</p>
                         </div>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold flex-shrink-0">{inst.works_count.toLocaleString()} works</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold flex-shrink-0">{typeof inst.works_count === 'number' ? `${inst.works_count.toLocaleString()} works` : `${inst.matching_works} of the papers found`}</span>
                       </div>
-                      <p className="text-[10px] text-muted-foreground">{inst.cited_by_count.toLocaleString()} total citations</p>
+                      <p className="text-[10px] text-muted-foreground">{typeof inst.cited_by_count === 'number' ? `${inst.cited_by_count.toLocaleString()} total citations` : 'Affiliation of authors of matching papers'}</p>
                     </div>
                   )) : <p className="text-sm text-muted-foreground text-center py-6">No institutions found for this query in OpenAlex.</p>
                 )}
@@ -405,7 +405,7 @@ Funding records are retrieved separately from an official source. Do not generat
                         ))}
                       </div>
                       {gap.counterevidence.length > 0 && (
-                        <div className="mt-2 text-[10px] text-amber-300">
+                        <div className="mt-2 text-[10px] text-amber-800 dark:text-amber-300">
                           <p>Counterevidence in retrieved set:</p>
                           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                             {gap.counterevidence.map(({ id, paper }) => paper.url && (

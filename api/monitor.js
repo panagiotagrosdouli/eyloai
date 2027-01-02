@@ -35,6 +35,10 @@ async function supabase(path, options = {}) {
   const response = await fetch(`${url}/rest/v1/${path}`, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
   if (!response.ok) throw Object.assign(new Error(`Supabase ${path} failed: ${response.status}`), { status: response.status });
   if (response.status === 204) return null;
+  // PostgREST answers `Prefer: return=minimal` inserts with 201 and no body.
+  // Parsing that as JSON reported a saved discovery as a failed check.
+  const minimal = /\breturn=minimal\b/.test(String(options.headers?.Prefer || ''));
+  if (minimal) return null;
   return response.json();
 }
 

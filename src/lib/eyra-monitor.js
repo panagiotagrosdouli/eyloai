@@ -3,6 +3,7 @@
  * Fetches real data from OpenAlex, arXiv, Europe PMC.
  * No fabricated results — if data doesn't exist, says so.
  */
+import { projectSearchTerms } from './home/day-board.mjs';
 import { searchOpenAlexWorks, searchOpenAlexAuthors } from '@/lib/eyra-api';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession } from '@/lib/supabaseClient';
@@ -73,7 +74,7 @@ export async function runMonitor(projects, searchHistory = []) {
   // Build search queries from projects + recent searches
   const queries = [];
   projects.slice(0, 3).forEach(p => {
-    if (p.title) queries.push({ query: `${p.title} ${(p.goal || '').slice(0, 60)}`.trim(), projectId: p.id, projectTitle: p.title });
+    if (p.title) queries.push({ query: projectSearchTerms(p) || p.title.trim(), projectId: p.id, projectTitle: p.title });
   });
   searchHistory.slice(0, 3).forEach(s => {
     if (s.query && !queries.find(q => q.query.includes(s.query))) {

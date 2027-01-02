@@ -56,6 +56,22 @@ export async function signUp(email, password, options = {}) {
   }
 }
 
+/** Sends the sign-up confirmation again; the answer never says whether the address exists. */
+export async function resendConfirmation(email, redirectTo) {
+  try {
+    const client = requireSupabase();
+    const { data, error } = await withAuthRequestDeadline(() => client.auth.resend({
+      type: 'signup',
+      email: email.trim().toLowerCase(),
+      ...(redirectTo ? { options: { emailRedirectTo: redirectTo } } : {}),
+    }));
+    if (error) return fail(mapSupabaseError(error));
+    return ok(data);
+  } catch (error) {
+    return fail(serviceException(error));
+  }
+}
+
 export async function signInWithOAuth(provider, redirectTo) {
   try {
     const client = requireSupabase();

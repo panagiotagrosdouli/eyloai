@@ -1,3 +1,4 @@
+import { PROJECT_TEMPLATE_GOALS } from '@/lib/project-template-goals.mjs';
 import React from 'react';
 import { RESEARCH_PLANNING_TEMPLATES } from '@/lib/research-planning-templates.mjs';
 import { BookOpen, FlaskConical, BarChart2, Users, Lightbulb, Globe, X } from 'lucide-react';
@@ -9,7 +10,7 @@ export const TEMPLATES = [
     icon: BookOpen,
     color: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
     description: 'Evidence synthesis following PRISMA guidelines',
-    goal: 'Conduct a systematic review of the literature to synthesize evidence, identify research gaps, and produce a comprehensive, reproducible analysis.',
+    goal: PROJECT_TEMPLATE_GOALS.review,
     milestones: `1. Define research question & eligibility criteria (PICO)
 2. Register protocol (PROSPERO or similar)
 3. Design and run database search strings (PubMed, Scopus, Web of Science)
@@ -35,7 +36,7 @@ export const TEMPLATES = [
     icon: FlaskConical,
     color: 'text-green-400 bg-green-500/10 border-green-500/20',
     description: 'Controlled experiment with hypothesis testing',
-    goal: 'Design and conduct a rigorous controlled experiment to test a hypothesis, collect primary data, and produce statistically validated findings.',
+    goal: PROJECT_TEMPLATE_GOALS.experiment,
     milestones: `1. Define hypothesis and experimental design
 2. Ethics approval (if applicable)
 3. Develop materials, instruments, or lab protocols
@@ -61,7 +62,7 @@ export const TEMPLATES = [
     icon: BarChart2,
     color: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
     description: 'Quantitative or mixed-methods survey research',
-    goal: 'Design, distribute, and analyze a survey to collect primary data from a target population and produce generalizable quantitative or mixed-methods insights.',
+    goal: PROJECT_TEMPLATE_GOALS.survey,
     milestones: `1. Define research objectives and target population
 2. Design and pilot questionnaire
 3. Ethical approval and sampling strategy
@@ -86,7 +87,7 @@ export const TEMPLATES = [
     icon: Users,
     color: 'text-sky-400 bg-sky-500/10 border-sky-500/20',
     description: 'Multi-partner or interdisciplinary project',
-    goal: 'Coordinate a multi-partner research collaboration, align expertise across institutions or disciplines, and deliver joint outputs including publications and/or shared datasets.',
+    goal: PROJECT_TEMPLATE_GOALS.collaboration,
     milestones: `1. Define collaboration scope, roles, and governance
 2. Partnership agreements / MoU signed
 3. Joint research design and data sharing plan
@@ -110,7 +111,7 @@ export const TEMPLATES = [
     icon: Lightbulb,
     color: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
     description: 'Research-to-market or TRL advancement',
-    goal: 'Translate research findings into an innovative product, service, or startup, advancing the Technology Readiness Level (TRL) from concept to validated prototype or market entry.',
+    goal: PROJECT_TEMPLATE_GOALS.translation,
     milestones: `1. Problem validation and market research
 2. Define value proposition and IP strategy
 3. Prototype / MVP development
@@ -135,7 +136,7 @@ export const TEMPLATES = [
     icon: Globe,
     color: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
     description: 'Prepare and submit a competitive funding bid',
-    goal: 'Research, write, and submit a compelling grant application to secure funding for a research or innovation project.',
+    goal: PROJECT_TEMPLATE_GOALS.grant,
     milestones: `1. Identify suitable funding calls and check eligibility
 2. Form consortium / secure letters of support
 3. Draft scientific narrative

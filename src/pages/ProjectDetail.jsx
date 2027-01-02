@@ -1,3 +1,4 @@
+import { projectSearchTerms } from '@/lib/home/day-board.mjs';
 import { ResearcherAvatar } from '@/components/discovery/ResearchPhotos';
 import '@/components/layout/premium-research-surfaces.css';
 import React, { useState, useEffect, useRef } from 'react';
@@ -625,7 +626,7 @@ Rules:
         />
       )}
 
-      {loadError && <div role="status" aria-live="polite" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-sm text-amber-200"><span>{loadError}</span><button type="button" onClick={loadAll} className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 px-3 py-1.5 text-xs hover:bg-amber-500/10"><RefreshCw size={13} aria-hidden="true" /> Retry loading</button></div>}
+      {loadError && <div role="status" aria-live="polite" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-sm text-amber-800 dark:text-amber-200"><span>{loadError}</span><button type="button" onClick={loadAll} className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 px-3 py-1.5 text-xs hover:bg-amber-500/10"><RefreshCw size={13} aria-hidden="true" /> Retry loading</button></div>}
 
       {/* Tabs */}
       <div role="tablist" aria-label="Project sections" className="premium-tabstrip premium-project-detail-tabs flex items-center gap-1 rounded-2xl border border-border/70 bg-card/50 p-1 mb-5 flex-wrap">
@@ -885,7 +886,7 @@ Rules:
           )) : (
             <div className="rounded-xl border border-dashed border-border p-6">
               <p className="text-sm font-medium">No researchers linked yet</p>
-              <Link to={`/researchers?q=${encodeURIComponent(String(project?.goal || project?.title || '').slice(0, 180))}&project_id=${encodeURIComponent(id)}&project_title=${encodeURIComponent(project?.title || '')}`} className="mt-3 inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline">Find researchers for this project</Link>
+              <Link to={`/researchers?q=${encodeURIComponent(projectSearchTerms(project) || String(project?.title || '').slice(0, 180))}&project_id=${encodeURIComponent(id)}&project_title=${encodeURIComponent(project?.title || '')}`} className="mt-3 inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline">Find researchers for this project</Link>
             </div>
           )}
         </motion.section>
@@ -906,7 +907,7 @@ Rules:
             <div className="rounded-xl border border-dashed border-border p-6">
               <p className="text-sm font-medium">No funding linked yet</p>
               <p className="mt-1 text-sm text-muted-foreground">Verify eligibility and program terms at the official source.</p>
-              <Link to={`/opportunities?q=${encodeURIComponent(String(project?.goal || project?.title || '').slice(0, 180))}&project_id=${encodeURIComponent(id)}&project_title=${encodeURIComponent(project?.title || '')}`} className="mt-3 inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline">Find funding for this project</Link>
+              <Link to={`/opportunities?q=${encodeURIComponent(projectSearchTerms(project) || String(project?.title || '').slice(0, 180))}&project_id=${encodeURIComponent(id)}&project_title=${encodeURIComponent(project?.title || '')}`} className="mt-3 inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline">Find funding for this project</Link>
             </div>
           )}
         </motion.section>
@@ -997,7 +998,7 @@ Rules:
                 className="min-h-10 justify-self-start rounded-lg border border-border px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50">Add task</button>
             </div>
 
-            {workplanError && <p role="alert" className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-200">{workplanError}</p>}
+            {workplanError && <p role="alert" className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-200">{workplanError}</p>}
             {workplanItems.length ? <ol className="mt-4 space-y-3">
               {workplanItems.map(item => {
                 const ready = canStartWorkplanTask(item, workplanItems);

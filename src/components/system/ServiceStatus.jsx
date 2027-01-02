@@ -106,7 +106,7 @@ export default function ServiceStatus({ compact = false, className = '' }) {
           </div>
 
           {error ? (
-            <div className="mt-4 flex gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-100">
+            <div className="mt-4 flex gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-800 dark:text-amber-100">
               <CircleAlert size={14} className="mt-0.5 shrink-0" />
               {error}
             </div>

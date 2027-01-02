@@ -60,7 +60,7 @@ export default function LoadingState({ query, progress }) {
               failed ? 'border-amber-400/20 bg-amber-400/5' : done ? 'border-primary/20 bg-primary/5' : 'border-border/40 bg-card'
             }`}>
               <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${failed ? 'bg-amber-400/10' : done ? 'bg-primary/10' : 'bg-secondary'}`}>
-                <Icon size={13} className={failed ? 'text-amber-300' : done ? 'text-primary' : 'text-muted-foreground'} />
+                <Icon size={13} className={failed ? 'text-amber-800 dark:text-amber-300' : done ? 'text-primary' : 'text-muted-foreground'} />
               </div>
               <div className="flex-1 min-w-0">
                 <p className={`text-sm font-medium ${done ? 'text-foreground' : 'text-muted-foreground'}`}>{src.label}</p>
@@ -68,7 +68,7 @@ export default function LoadingState({ query, progress }) {
               </div>
               <div className="flex-shrink-0">
                 {failed ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                     <AlertTriangle size={12} /> Unavailable
                   </span>
                 ) : done ? (

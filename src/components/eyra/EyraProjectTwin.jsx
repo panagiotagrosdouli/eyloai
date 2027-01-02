@@ -1,3 +1,4 @@
+import { projectSearchTerms } from '@/lib/home/day-board.mjs';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapersWithStatus, searchOpenAlexAuthors } from '@/lib/eyra-api';
@@ -68,7 +69,7 @@ function ProjectTwinScan({ project }) {
     setScanError('');
 
     try {
-      const searchQuery = [project.title, project.goal, project.description].filter(Boolean).join(' ');
+      const searchQuery = projectSearchTerms(project) || String(project.title || '').trim();
       const [paperResult, researcherResult, fundingResult] = await Promise.allSettled([
         searchAllPapersWithStatus(searchQuery, { signal: controller.signal }),
         searchOpenAlexAuthors(searchQuery, 6, { throwOnError: true, signal: controller.signal }),
@@ -246,7 +247,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
       </div>
 
       {scanError && (
-        <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">
+        <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-300">
           {scanError}
         </div>
       )}

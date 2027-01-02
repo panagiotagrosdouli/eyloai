@@ -1,3 +1,4 @@
+import { projectSearchTerms } from '@/lib/home/day-board.mjs';
 import { readPrivateResearchCache, writePrivateResearchCache } from '@/lib/research-tool-private-cache.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import React, { useState, useEffect, useRef } from 'react';
@@ -97,12 +98,11 @@ function ExecutiveBriefingWorkspace({ ownerId }) {
 
       signal.throwIfAborted();
       if ((await base44.auth.me())?.id !== ownerId) throw new Error('The signed-in account changed. Reload this workspace.');
+      // One topic, not every sentence of the profile: an index needs all words of
+      // a query to match, so a longer query returns nothing or is refused.
+      const interest = String(currentUser?.research_interests || '').split(/[,;\n]/)[0].trim().slice(0, 120);
       signal.throwIfAborted();
-      const discoveryQuery = [
-        currentUser?.research_interests,
-        currentUser?.career_goal,
-        ...projs.slice(0, 3).flatMap(project => [project.title, project.goal]),
-      ].filter(Boolean).join(' ').slice(0, 700) || 'research innovation';
+      const discoveryQuery = projs.map(projectSearchTerms).find(Boolean) || interest || 'research innovation';
 
       const [papersResult, fundingResult] = await Promise.allSettled([
         searchAllPapers(discoveryQuery),
@@ -266,7 +266,7 @@ Rules:
 
 
       {error && !loading && (
-        <div className="mb-5 p-4 rounded-xl border border-red-500/20 bg-red-500/5 text-sm text-red-300">
+        <div className="mb-5 p-4 rounded-xl border border-red-500/20 bg-red-500/5 text-sm text-red-700 dark:text-red-300">
           {error}
         </div>
       )}

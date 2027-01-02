@@ -1,3 +1,4 @@
+import { fundingPromptRecords, fundingCoverageNotice } from '@/lib/funding-prompt.mjs';
 import { fundingDeadlineState } from '@/lib/funding-deadline.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
@@ -147,16 +148,7 @@ RETRIEVED AT: ${sourceResult.retrieved_at}
 OFFICIAL SOURCE: ${sourceResult.source}
 
 VERIFIED RECORDS:
-${verified.map((item) => JSON.stringify({
-  id: item.id,
-  title: item.title,
-  agency: item.agency,
-  description: item.description,
-  eligibility: item.eligibility,
-  deadline: item.deadline,
-  amount: item.amount,
-  categories: item.categories,
-})).join('\n')}
+${fundingPromptRecords(verified)}
 
 Return one ranking object for every supplied id. Do not add opportunities or change factual fields. match_score measures relevance to the query, not probability of winning. difficulty is an eligibility/application-complexity assessment.`,
           response_json_schema: {
@@ -365,12 +357,12 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
 
       {sourceMeta && !loading && (
         <div className="mb-6 flex max-w-4xl flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-background/40 p-3 text-[10px] text-muted-foreground">
-          <span className="rounded-full border border-green-500/20 bg-green-500/5 px-2 py-1 text-green-300">
+          <span className="rounded-full border border-green-500/20 bg-green-500/5 px-2 py-1 text-green-800 dark:text-green-300">
             {results.length} verified records
           </span>
           <span>Source: {sourceMeta.source}</span>
           <span>AI relevance is an estimate of query fit only; it does not estimate eligibility or funding success. Deadline filters use UTC calendar dates, not official closing times. Check the notice and current status before applying.</span>
-          {sourceMeta.partial_results && <span className="text-amber-300">One official provider was unavailable; results may be incomplete.</span>}
+          {sourceMeta.partial_results && <span className="text-amber-800 dark:text-amber-300">{fundingCoverageNotice(sourceMeta)}</span>}
           <span>Retrieved {new Date(sourceMeta.retrieved_at).toLocaleString()}</span>
         </div>
       )}
@@ -486,7 +478,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                             {opp.difficulty === 'Unranked' ? 'Difficulty unranked' : `AI difficulty estimate: ${opp.difficulty}`}
                           </span>
                         )}
-                        {fundingDeadlineState(opp).dateState === 'expired' && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300">Date passed</span>}
+                        {fundingDeadlineState(opp).dateState === 'expired' && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-700 dark:text-red-300">Date passed</span>}
                         {opp.country && <span className="text-[10px] text-muted-foreground">{opp.country}</span>}
                       </div>
                       <h4 className="font-semibold text-sm text-foreground mb-1">{opp.title}</h4>

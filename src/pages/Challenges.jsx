@@ -1,3 +1,5 @@
+import { projectSearchTerms } from '@/lib/home/day-board.mjs';
+import { fundingPromptRecords } from '@/lib/funding-prompt.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -79,7 +81,7 @@ function OwnedChallenges({ ownerId }) {
     setSourceMeta(null);
     setChallenges([]);
 
-    const searchFocus = query || profile?.activeProjects?.[0]?.goal || profile?.user?.research_interests || 'research and innovation';
+    const searchFocus = query || projectSearchTerms(profile?.activeProjects?.[0]) || profile?.user?.research_interests || 'research and innovation';
 
     try {
       const sourceResult = await searchFundingOpportunities(searchFocus, 12);
@@ -115,15 +117,7 @@ USER PROFILE:
 SEARCH FOCUS: "${searchFocus}"
 
 VERIFIED RECORDS:
-${verified.map((item) => JSON.stringify({
-  id: item.id,
-  title: item.title,
-  organizer: item.organizer,
-  description: item.description,
-  eligibility: item.eligibility,
-  deadline: item.deadline,
-  amount: item.amount,
-})).join('\n')}
+${fundingPromptRecords(verified)}
 
 Return one result for every supplied id. Do not add programs or change factual fields.`,
             response_json_schema: {
@@ -219,18 +213,18 @@ Return one result for every supplied id. Do not add programs or change factual f
       </div>
 
       {searchError && (
-        <div role="alert" className="mb-4 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">
+        <div role="alert" className="mb-4 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-300">
           {searchError}
         </div>
       )}
       {rankingError && (
-        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-300">
+        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-300">
           {rankingError}
         </div>
       )}
       {sourceMeta && !loading && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
-          <span className="rounded-full border border-green-500/20 bg-green-500/5 px-2 py-1 text-green-300">
+          <span className="rounded-full border border-green-500/20 bg-green-500/5 px-2 py-1 text-green-800 dark:text-green-300">
             {challenges.length} verified records
           </span>
           <span>{sourceMeta.source}</span>

@@ -207,8 +207,8 @@ export default function WhileYouWereAway({ projects, searchHistory }) {
 
           {state === 'error' && (
             <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-center">
-              <p role="alert" className="text-xs text-red-200">{error}</p>
-              <button type="button" onClick={load} className="mt-3 rounded-lg border border-red-300/20 px-3 py-2 text-xs font-semibold text-red-100">Try again</button>
+              <p role="alert" className="text-xs text-red-700 dark:text-red-200">{error}</p>
+              <button type="button" onClick={load} className="mt-3 rounded-lg border border-red-300/20 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-100">Try again</button>
             </div>
           )}
 
@@ -216,7 +216,7 @@ export default function WhileYouWereAway({ projects, searchHistory }) {
           {state === 'done' && (
             <div className="space-y-4">
 
-              {error && <div role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">{error}</div>}
+              {error && <div role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200">{error}</div>}
 
               {/* Real stats bar */}
               <div className="grid grid-cols-3 gap-2">
