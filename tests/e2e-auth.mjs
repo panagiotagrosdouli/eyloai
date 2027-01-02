@@ -1631,7 +1631,7 @@ try {
   await institutionPage.getByRole('heading', { name: 'Institutions', exact: true }).waitFor();
   await institutionPage.getByRole('note').getByText(/not independently verified measures of institutional quality or performance/).waitFor();
   await institutionPage.getByText('Fixture Research University', { exact: true }).waitFor();
-  const institutionDisclosures = institutionPage.locator('details');
+  const institutionDisclosures = institutionPage.locator('details').filter({ hasNot: institutionPage.getByText('Sources', { exact: true }) });
   assert.equal(await institutionDisclosures.count(), 2, 'each institution card should expose a native details disclosure');
   await institutionDisclosures.nth(0).locator('summary').click();
   const validInstitution = institutionDisclosures.nth(0);
