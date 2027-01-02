@@ -97,7 +97,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-sm" />
         <Dialog.Content aria-modal="true"
-          className="fixed inset-0 z-[101] flex h-dvh max-h-[100dvh] w-full flex-col overflow-hidden rounded-none border border-border bg-popover shadow-2xl shadow-black/50 sm:left-1/2 sm:top-[min(12dvh,6rem)] sm:inset-y-auto sm:h-auto sm:max-h-[min(80dvh,42rem)] sm:w-[calc(100%-2rem)] sm:max-w-xl sm:-translate-x-1/2 sm:rounded-2xl"
+          className="pointer-events-none fixed inset-0 z-[101] flex h-dvh max-h-[100dvh] w-full flex-col overflow-hidden rounded-none border border-border bg-popover shadow-2xl shadow-black/50 sm:pointer-events-auto sm:left-1/2 sm:top-[min(12dvh,6rem)] sm:inset-y-auto sm:h-auto sm:max-h-[min(80dvh,42rem)] sm:w-[calc(100%-2rem)] sm:max-w-xl sm:-translate-x-1/2 sm:rounded-2xl"
           onOpenAutoFocus={event => {
             returnFocusRef.current = document.activeElement;
             closeReasonRef.current = 'dismiss';
@@ -123,7 +123,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
           <div className="flex shrink-0 items-center gap-3 border-b border-border px-3 sm:px-4">
             <Search size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
             <CommandInput ref={inputRef} value={query} onValueChange={value => { setQuery(value); universalSearch.setQuery(value); }} placeholder="Search anything or jump to…" className="pointer-events-auto h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
-            <Dialog.Close type="button" aria-label="Close command center" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={15} aria-hidden="true" /></Dialog.Close>
+            <Dialog.Close type="button" aria-label="Close command center" className="pointer-events-auto grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={15} aria-hidden="true" /></Dialog.Close>
           </div>
           <CommandList className="pointer-events-none min-h-0 flex-1 overflow-y-auto overscroll-contain max-h-none p-2 sm:pointer-events-auto [&_[cmdk-list-sizer]]:pointer-events-none">
             <CommandEmpty role="status" aria-live="polite" className="px-3 py-8 text-center text-sm text-muted-foreground">No matching actions.</CommandEmpty>
