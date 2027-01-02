@@ -640,14 +640,13 @@
       "declared_routes": [
         {
           "path": "/workspace/search",
-          "source": "src/pages/WorkspaceSearch.jsx"
+          "source": "src/pages/UniversalSearch.jsx"
         }
       ],
       "source_files": [
         "src/lib/life-task-target.mjs",
         "src/lib/universal-search-domain.mjs",
         "src/pages/UniversalSearch.jsx",
-        "src/pages/WorkspaceSearch.jsx",
         "src/services/universal-search.js"
       ],
       "automated_test_files": [

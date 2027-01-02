@@ -47,7 +47,6 @@ const Habits = lazy(() => import('@/pages/Habits'));
 const Flashcards = lazy(() => import('@/pages/Flashcards'));
 const Calendar = lazy(() => import('@/pages/Calendar'));
 const UniversalSearch = lazy(() => import('@/pages/UniversalSearch'));
-const WorkspaceSearch = lazy(() => import('@/pages/WorkspaceSearch'));
 const ActivityHistory = lazy(() => import('@/pages/ActivityHistory'));
 const ResearchGaps = lazy(() => import('@/pages/ResearchGaps'));
 const ResearchJourney = lazy(() => import('@/pages/ResearchJourney'));
@@ -192,7 +191,7 @@ const AuthenticatedApp = () => {
           <Route path="/habits" element={<Habits />} />
           <Route path="/flashcards" element={<Flashcards />} />
           <Route path="/calendar" element={<Calendar />} />
-          <Route path="/workspace/search" element={<WorkspaceSearch />} />
+          <Route path="/workspace/search" element={<UniversalSearch />} />
           <Route path="/activity" element={<ActivityHistory />} />
           <Route path="/research-gaps" element={<ResearchGaps />} />
               <Route path="/research-journey" element={<ResearchJourney />} />

@@ -15,11 +15,10 @@ test("EYLO Universal Search exposes a branded keyboard-first surface", () => {
 
 test("EYLO Universal Search keeps owner scope, bounded queries and partial recovery explicit", () => {
   const page = readFileSync(new URL("../src/pages/UniversalSearch.jsx", import.meta.url), "utf8");
-  assert.match(page, /searchWorkspaceSource\(\{/);
-  assert.match(page, /ownerId, source: name, query: term/);
+  const hook = readFileSync(new URL("../src/hooks/useUniversalSearch.js", import.meta.url), "utf8");
+  assert.match(hook, /searchWorkspaceSource\(\{\s*ownerId, source/);
+  assert.match(hook, /pageSize: UNIVERSAL_SEARCH_PAGE_SIZE/);
   assert.match(page, /Partial results:/);
-  assert.match(page, /Search is unavailable\. Retry the failed sources\./);
+  assert.match(page, /onClick=\{retry\}/);
   assert.match(page, /maxLength=\{200\}/);
-  assert.match(page, /pageSize: UNIVERSAL_SEARCH_PAGE_SIZE/);
-  assert.match(page, /Return to first page/);
 });

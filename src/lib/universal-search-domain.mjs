@@ -1,19 +1,24 @@
 const WORD_PATTERN = /[\p{L}\p{N}]+/gu;
 
 export const UNIVERSAL_SEARCH_TYPES = [
-  { type: 'SavedPaper', label: 'Papers', repository: 'SavedPaper', route: '/library', fields: ['title', 'authors', 'summary', 'year', 'source', 'collection', 'tags'] },
+  { type: 'SavedPaper', source: 'SavedPaper', label: 'Papers', repository: 'SavedPaper', route: '/library', fields: ['title', 'authors', 'summary', 'year', 'source', 'collection', 'tags'] },
   { type: 'SavedResearcher', label: 'Researchers', repository: 'SavedResearcher', route: '/researchers', fields: ['name', 'institution', 'research_areas', 'bio', 'tags'] },
   { type: 'SavedOpportunity', label: 'Opportunities', repository: 'SavedOpportunity', route: '/opportunities', fields: ['title', 'type', 'description', 'deadline', 'source', 'tags'] },
-  { type: 'Project', label: 'Projects', repository: 'Project', route: '/projects', fields: ['title', 'goal', 'description', 'notes', 'milestones', 'tasks', 'tags'] },
-  { type: 'Idea', label: 'Ideas', repository: 'Idea', route: '/ideas', fields: ['title', 'description', 'tags', 'category', 'eyra_notes'] },
-  { type: 'Note', label: 'Notes', repository: 'Note', route: '/notes', fields: ['title', 'content', 'tags'] },
+  { type: 'Project', source: 'Project', label: 'Projects', repository: 'Project', route: '/projects', fields: ['title', 'goal', 'description', 'notes', 'milestones', 'tasks', 'tags'] },
+  { type: 'Idea', source: 'Idea', label: 'Ideas', repository: 'Idea', route: '/ideas', fields: ['title', 'description', 'tags', 'category', 'eyra_notes'] },
+  { type: 'Note', source: 'Note', label: 'Notes', repository: 'Note', route: '/notes', fields: ['title', 'content', 'tags'] },
   { type: 'Meeting', label: 'Meetings', repository: 'Meeting', route: '/meetings', fields: ['title', 'agenda', 'notes', 'action_items', 'decisions', 'participants'] },
-  { type: 'Event', label: 'Events', repository: 'CalendarEvent', route: '/calendar', fields: ['title', 'description', 'location', 'type', 'notes'] },
+  { type: 'Event', source: 'CalendarEvent', label: 'Events', repository: 'CalendarEvent', route: '/calendar', fields: ['title', 'description', 'location', 'type', 'notes'] },
   { type: 'Review', label: 'Reviews', repository: 'Review', route: '/literature-review', fields: ['title', 'topic', 'content', 'notes', 'description'] },
-  { type: 'Deck', label: 'Decks', repository: 'FlashcardDeck', route: '/flashcards', fields: ['title', 'description', 'subject', 'tags', 'cards'] },
+  { type: 'Deck', source: 'FlashcardDeck', label: 'Decks', repository: 'FlashcardDeck', route: '/flashcards', fields: ['title', 'description', 'subject', 'tags', 'cards'] },
   { type: 'Flashcard', label: 'Flashcards', repository: 'Flashcard', route: '/flashcards', fields: ['front', 'back', 'tags'] },
-  { type: 'Goal', label: 'Goals', repository: 'LifeGoal', route: '/life/goals', fields: ['title', 'description', 'notes', 'milestones', 'tags'] },
+  { type: 'Goal', source: 'LifeGoal', label: 'Goals', repository: 'LifeGoal', route: '/life/goals', fields: ['title', 'description', 'notes', 'milestones', 'tags'] },
   { type: 'TimeEntry', label: 'Time entries', repository: 'TimeEntry', route: '/time-tracker', fields: ['label', 'notes', 'project_title'] },
+  // Searched on the server only.
+  { type: 'File', source: 'EyloFile', label: 'Files', route: '/files', fields: ['name', 'description'] },
+  { type: 'Task', source: 'LifeTask', label: 'Tasks', route: '/life', fields: ['title', 'description'] },
+  { type: 'Course', source: 'LearningCourse', label: 'Courses', route: '/learn', fields: ['title', 'description'] },
+  { type: 'Lesson', source: 'LearningLesson', label: 'Lessons', route: '/learn', fields: ['title', 'content'] },
   { type: 'MonitoringDiscovery', label: 'Discoveries', repository: 'MonitoringDiscovery', route: '/foryou', fields: ['title', 'summary', 'priority', 'source', 'description', 'tags'] },
 ];
 
@@ -99,12 +104,13 @@ export function scoreUniversalRecord(record, query, config) {
 
 export function resultHref(result) {
   const id = encodeURIComponent(result?.id || '');
+  const named = encodeURIComponent(String(result?.title || result?.name || '').slice(0, 200));
   switch (result?.type) {
     case 'Project': return `/projects/${id}`;
-    case 'Note': return `/notes?focus=${id}`;
-    case 'Deck': return `/flashcards?deck=${id}`;
-    case 'Goal': return '/life/goals';
-    default: return result?.route || '/search';
+    case 'SavedPaper': case 'Note': case 'Idea': case 'Event': case 'Deck': case 'Goal': return `${result.route}?focus=${id}`;
+    // These pages have no link to one record, so they open filtered to its name.
+    case 'SavedResearcher': case 'SavedOpportunity': case 'Meeting': return named ? `${result.route}?q=${named}` : result.route;
+    default: return result?.route || '/workspace/search';
   }
 }
 
@@ -134,6 +140,19 @@ export function searchUniversalRecords(records, query) {
       return true;
     })
     .sort((left, right) => right.score - left.score || left.label.localeCompare(right.label) || left.id.localeCompare(right.id));
+}
+
+/** Adds what the server found and the recent records did not hold. */
+export function mergeServerResults(results, pages) {
+  const known = new Set(results.map(result => `${result.type}:${result.id}`));
+  const added = Object.entries(pages || {}).flatMap(([source, page]) => {
+    const config = UNIVERSAL_SEARCH_TYPES.find(item => item.source === source);
+    return config ? page.items.map(item => ({ id: item.recordId, type: config.type, label: config.label, title: item.title, summary: item.snippet, route: item.href, score: 0 })) : [];
+  }).filter(item => {
+    const key = `${item.type}:${item.id}`;
+    return !known.has(key) && known.add(key);
+  });
+  return [...results, ...added];
 }
 
 export function groupUniversalResults(results, configs = UNIVERSAL_SEARCH_TYPES) {

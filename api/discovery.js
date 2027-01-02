@@ -378,7 +378,7 @@ export default async function handler(request, response) {
             'user-agent': 'EYLO scholarly discovery proxy',
             ...providerHeaders(provider),
           },
-        }, { retryWithoutHeader: !distributed, baseDelayMs: providerGapMs, maxAttempts: distributed ? 1 : 3 }), signal);
+        }, { retryWithoutHeader: !distributed, retryRateLimit: provider === 'semantic_scholar', baseDelayMs: providerGapMs, maxAttempts: distributed && provider !== 'semantic_scholar' ? 1 : 3 }), signal);
       } catch (error) {
         if (signal.aborted || urlIndex + 1 >= urls.length) throw error;
         continue;

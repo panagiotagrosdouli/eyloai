@@ -241,7 +241,7 @@ try {
     const beforeForeign = reads.length;
     await page.goto(`${host}/library?project_id=10000000-0000-4000-8000-000000000999`);
     await page.getByText(/The requested private Library view could not be loaded/).waitFor();
-    assert.equal(reads.slice(beforeForeign).filter(read => read.table !== 'projects').length, 0, 'No collections read after denied project access');
+    assert.equal(reads.slice(beforeForeign).filter(read => read.table !== 'projects').length, 0, `No collections read after denied project access: ${reads.slice(beforeForeign).map(read => read.table)}`);
 
     failFocused = true;
     await page.goto(`${host}/library?focus=${paperB}`);

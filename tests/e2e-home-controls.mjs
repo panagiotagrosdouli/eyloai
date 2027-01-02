@@ -54,6 +54,7 @@ await withEylo('homecontrols', async ({ host, signIn }) => {
     await page.goForward();
     // The search bar sits under the header at the top and stays there while reading.
     const gap = () => page.evaluate(() => Math.round(document.querySelector('main [aria-label="Back to dashboard"]').closest('.sticky').getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom));
+    assert.equal(await page.getByText(/Partial live retrieval|rate limited|AI interpretation are different/).count(), 0);
     await page.evaluate(() => scrollTo(0, 400));
     assert.ok(Math.abs(await gap()) <= 2, `The search bar stays under the header: ${await gap()}px`);
     await page.evaluate(() => scrollTo(0, 0));
@@ -99,6 +100,16 @@ await withEylo('homecontrols', async ({ host, signIn }) => {
       }
       console.log(`  ${entries.length} menu and tool entries open`);
     }
+    // The command center opens from the keyboard and its entries answer the mouse.
+    await goHome();
+    await page.keyboard.press('Control+k');
+    await page.getByRole('dialog', { name: 'EYLO command center' }).getByRole('option', { name: 'Library', exact: true }).click();
+    await page.waitForURL('**/library');
+    // Search finds papers and people when signed in too, with saved matches on top.
+    await page.goto(`${host}/search?q=robotics`);
+    await page.getByRole('region', { name: 'Already in your EYLO' }).getByRole('link', { name: /Saved robotics paper/ }).waitFor();
+    await page.getByText('Robotics for people').first().waitFor();
+    assert.ok(await page.locator('#researchers').getByText('Ada Smith').count());
     // An empty calendar day starts an event on that day.
     await page.goto(`${host}/calendar`);
     await page.getByRole('button', { name: /^15, 0 events/ }).click();

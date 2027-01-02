@@ -4,6 +4,7 @@ import { discoveryHistoryFields, matchesDiscoveryHistory } from '@/lib/discovery
 import { EyraOrb } from '@/components/brand/BrandLogo';
 import '@/components/layout/premium-research-surfaces.css';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
+import SourcesNote from '@/components/discovery/SourcesNote';
 import React, { useEffect, useRef, useState } from 'react';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { saveScholarlyPaper } from '@/lib/research-gap-literature-save.mjs';
@@ -15,7 +16,7 @@ import {
   Map, Bookmark, ExternalLink, ChevronRight,
   Award, Target, BookOpen, Sparkles,
   AlertTriangle, CheckCircle2, Plus, ArrowRight,
-  ShieldCheck, Info, Lock, Compass, Clock3, Layers3, ClipboardCopy
+  ShieldCheck, Info, Compass, Clock3, Layers3, ClipboardCopy
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
@@ -36,22 +37,7 @@ const TABS = [
   { key: 'funding', label: 'Funding', icon: DollarSign },
 ];
 
-const CONFIDENCE_CONFIG = {
-  HIGH: { color: 'text-green-400 bg-green-500/10 border-green-500/20', label: 'Broad source coverage' },
-  MEDIUM: { color: 'text-amber-400 bg-amber-500/10 border-amber-500/20', label: 'Moderate source coverage' },
-  LOW: { color: 'text-red-400 bg-red-500/10 border-red-500/20', label: 'Limited source coverage' },
-};
-
 const paperIdentity = (paper) => String(paper?.id || paper?.doi || paper?.url || paper?.title || '');
-
-function ConfidenceBadge({ level }) {
-  const cfg = CONFIDENCE_CONFIG[level] || CONFIDENCE_CONFIG.MEDIUM;
-  return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${cfg.color}`}>
-      <ShieldCheck size={8} /> {cfg.label}
-    </span>
-  );
-}
 
 function EvidenceNote({ text }) {
   if (!text) return null;
@@ -89,7 +75,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
       setExtraPapers(previous => [...previous, ...fresh]);
       setEuropePmcCursor(batch.europe_pmc_cursor || null);
       setPaperPage(previous => previous + 1);
-      setPageNotice(`${fresh.length} additional unique papers loaded. ${batch.unavailable_source_count ? 'Some indexes did not respond. ' : ''}`);
+      setPageNotice(`${fresh.length} additional unique papers loaded.`);
     } catch (error) {
       if (!controller.signal.aborted) setPageNotice(error instanceof Error ? error.message : 'Unable to load more papers.');
     } finally {
@@ -509,12 +495,10 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
           <div>
             <div className="flex items-center gap-2 mb-1">
               <EyraSectionLabel label="EYLO Evidence · EYRA Insights" />
-              <ConfidenceBadge level={evidenceCoverage} />
             </div>
             <h1 className="premium-results-title font-heading font-bold text-lg text-foreground">"{results.query}"</h1>
             <p className="text-xs text-muted-foreground mt-0.5">
               {(results.papers?.length || 0) + extraPapers.length} papers · {results.researchers?.length || 0} researchers · {results.institutions?.length || 0} institutions
-              <span className="ml-2 text-primary/70">· {sourceIndexes.length} scholarly indexes + official funding records</span>
             </p>
           </div>
 
@@ -603,47 +587,17 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
         )}
       </div>
 
-      {/* Data transparency banner */}
-      <div className="mb-5 px-4 py-3 rounded-xl border border-border/50 bg-secondary/30 flex items-center gap-3">
-        <Lock size={12} className="text-primary flex-shrink-0" />
-        <p className="text-[11px] text-muted-foreground leading-relaxed">
-          <span className="font-semibold text-foreground">Retrieved records and AI interpretation are different.</span> Source records come from connected scholarly indexes; funding fields come from Grants.gov. Source coverage does not measure scientific correctness. EYRA's claims require independent source checks; excerpt-based AI review is only a preliminary safeguard.
-        </p>
-      </div>
-
-      {results.retrieval_warning && (
-        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs leading-5 text-amber-800 dark:text-amber-300">
-          {results.retrieval_warning} The verified records that did load remain available below.
-        </div>
-      )}
       {results.ai_status === 'failed' && (
         <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
-          Verified source records are available, but EYRA analysis did not complete: {results.ai_error}
+          EYRA’s analysis did not finish. The papers below are ready to read.
         </div>
+      )}
+      {Number(results.evidence_review?.claims_with_conflicting_evidence) > 0 && (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">EYRA left out {results.evidence_review.claims_with_conflicting_evidence} because its sources disagree.</p>
       )}
       {results.ai_status === 'skipped' && (
         <div role="status" className="mb-4 rounded-xl border border-border bg-secondary/30 px-4 py-3 text-xs leading-5 text-muted-foreground">
           {results.ai_error} No AI synthesis has been fabricated.
-        </div>
-      )}
-      {results.evidence_review_warning && (
-        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs leading-5 text-amber-800 dark:text-amber-300">
-          {results.evidence_review_warning}
-        </div>
-      )}
-      {results.evidence_review?.status === 'model_assessed' && (
-        <div role="status" className="mb-4 rounded-xl border border-border bg-secondary/20 px-4 py-3 text-xs leading-5 text-muted-foreground">
-          EYRA performed a separate AI review of cited abstract excerpts: {results.evidence_review.claims_retained} of {results.evidence_review.claims_checked} claims passed. This does not establish scientific truth. Confirm findings against original full-text studies.
-          {Number(results.evidence_review.claims_with_conflicting_evidence) > 0 && (
-            <span className="mt-1 block text-amber-800 dark:text-amber-300">
-              EYRA withheld {results.evidence_review.claims_with_conflicting_evidence} claim{results.evidence_review.claims_with_conflicting_evidence === 1 ? '' : 's'} after its reviewer found conflicting passages in cited abstracts. This flags disagreement; it does not resolve which result is correct.
-            </span>
-          )}
-        </div>
-      )}
-      {results.funding_error && (
-        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
-          Research records loaded. Funding retrieval did not complete: {results.funding_error}
         </div>
       )}
 
@@ -702,7 +656,6 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
                 <div className="flex items-center gap-2">
                   <EyraSectionLabel label="EYRA Analysis" />
                 </div>
-                <ConfidenceBadge level={evidenceCoverage} />
               </div>
               <p className="text-sm leading-relaxed text-foreground">{results.goal_analysis}</p>
 
@@ -731,7 +684,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
               { label: 'Papers Found', value: results.papers?.length || 0, icon: FileText, color: 'text-primary bg-primary/10', tab: 'papers' },
               { label: 'Researchers', value: results.researchers?.length || 0, icon: Users, color: 'text-accent bg-accent/10', tab: 'researchers' },
               { label: 'Institutions', value: results.institutions?.length || 0, icon: Building2, color: 'text-chart-3 bg-chart-3/10', tab: 'institutions' },
-              { label: 'Opportunities', value: results.funding_opportunities?.length || 0, icon: Award, color: 'text-chart-4 bg-chart-4/10', tab: 'funding' },
+              { label: 'Opportunities', value: results.funding_opportunities?.length || (results.funding_error ? '–' : 0), icon: Award, color: 'text-chart-4 bg-chart-4/10', tab: 'funding' },
             ].map(s => {
               const Icon = s.icon;
               return (
@@ -861,7 +814,6 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
               <h2 className="font-heading font-bold text-lg">Research Papers</h2>
               <p className="text-xs text-muted-foreground mt-0.5">Deduplicated and organized by purpose · {sourceIndexes.join(' · ')}</p>
             </div>
-            <ConfidenceBadge level={evidenceCoverage} />
           </div>
 
           {results.papers?.length === 0 ? (
@@ -1084,7 +1036,9 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
             </div>
           )}
 
-          {results.funding_opportunities?.length === 0 ? (
+          {results.funding_error && !results.funding_opportunities?.length ? (
+            <p role="status" className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">Funding search did not answer. Please try again in a few minutes.</p>
+          ) : results.funding_opportunities?.length === 0 ? (
             <div className="p-8 rounded-xl border border-dashed border-border text-center">
               <Award size={20} className="text-muted-foreground mx-auto mb-2" />
               <p className="text-sm text-muted-foreground">No opportunities matched. Try the Opportunity Radar for deeper results.</p>
@@ -1147,6 +1101,15 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
           )}
         </motion.div>
       )}
+
+      <SourcesNote sources={results.source_status}>
+        {results.evidence_review_warning && <p className="mt-3 max-w-3xl">{results.evidence_review_warning}</p>}
+        {results.evidence_review?.status === 'model_assessed' && (
+          <p className="mt-3 max-w-3xl">
+            EYRA checked its claims against the abstracts: {results.evidence_review.claims_retained} of {results.evidence_review.claims_checked} passed. Read the full papers before you rely on them.
+          </p>
+        )}
+      </SourcesNote>
     </div>
   );
 }

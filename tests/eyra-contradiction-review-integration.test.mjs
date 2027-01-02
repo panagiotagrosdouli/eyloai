@@ -14,7 +14,6 @@ test('the live EYRA evidence-review prompt and schema can return a contradictory
 
 test('the discovery UI tells users when conflicting abstract passages caused claims to be withheld', () => {
   assert.match(results, /claims_with_conflicting_evidence/);
-  assert.match(results, /EYRA withheld/);
-  assert.match(results, /conflicting passages in cited abstracts/);
-  assert.match(results, /does not resolve which result is correct/);
+  assert.match(results, /EYRA left out/);
+  assert.match(results, /because its sources disagree/);
 });

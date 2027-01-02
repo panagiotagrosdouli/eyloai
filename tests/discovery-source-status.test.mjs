@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  countAvailablePaperIndexes,
+  countAvailablePaperIndexes, enoughPaperIndexes,
   formatUnavailableSource,
   formatRetrievalWarning,
   httpStatusFromError,
@@ -72,4 +72,13 @@ test('conflicting or malformed paper-index receipts cannot inflate source covera
   }
   for (const value of [null, {}, 42, 'available']) assert.equal(countAvailablePaperIndexes(value), 0);
   assert.equal(countAvailablePaperIndexes([null, undefined, [], valid]), 1);
+});
+
+test('one busy index does not raise a warning; too few answers do', () => {
+  const bundle = down => PAPER_INDEX_SOURCE_IDS.map(id => ({ id, status: down.includes(id) ? 'unavailable' : 'available' }));
+  assert.equal(enoughPaperIndexes(bundle(['semantic_scholar'])), true);
+  assert.equal(enoughPaperIndexes(bundle(['semantic_scholar', 'arxiv'])), true);
+  assert.equal(enoughPaperIndexes(bundle(['semantic_scholar', 'arxiv', 'crossref'])), false);
+  assert.equal(enoughPaperIndexes(bundle(PAPER_INDEX_SOURCE_IDS)), false);
+  assert.equal(enoughPaperIndexes([{ id: 'grants', status: 'unavailable' }]), true);
 });

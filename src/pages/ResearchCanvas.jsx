@@ -11,6 +11,7 @@ import ThemeToggle from '@/components/marketing/ThemeToggle';
 import SkipToContent from '@/components/SkipToContent';
 import { useInterfaceLocale } from '@/hooks/useInterfaceLocale';
 import { useAuth } from '@/lib/AuthContext';
+import { enoughPaperIndexes } from '@/lib/discovery-source-status.js';
 import { CANVAS_COPY } from '@/lib/canvas-copy.mjs';
 import { exportCanvas } from '@/lib/canvas-export';
 import {
@@ -134,7 +135,7 @@ export default function ResearchCanvas({ guest = false }) {
         search: { sources: result.source_status.filter(item => item.status === 'available').map(item => item.label), found: found.length, date: new Date().toISOString().slice(0, 10) } };
     });
     const silent = result.source_status.filter(item => item.status !== 'available');
-    setNotice([translated ? fill(copy.translated, { words: translated }) : foreign ? copy.useEnglish : '', silent.length ? fill(copy.partialSearch, { a: result.available_source_count, b: result.source_status.length, names: silent.map(item => item.label).join(', ') }) : ''].filter(Boolean).join(' '));
+    setNotice([translated ? fill(copy.translated, { words: translated }) : foreign ? copy.useEnglish : '', silent.length && !enoughPaperIndexes(result.source_status) ? fill(copy.partialSearch, { a: result.available_source_count, b: result.source_status.length, names: silent.map(item => item.label).join(', ') }) : ''].filter(Boolean).join(' '));
     setSearched(true);
   }, copy.searchFailed), [copy, guest, ownerId, run]);
 
