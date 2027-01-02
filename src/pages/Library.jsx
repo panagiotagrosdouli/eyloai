@@ -1,3 +1,4 @@
+import { fundingDeadlineLabel } from '@/lib/funding-deadline.mjs';
 import { ResearcherAvatar } from '@/components/discovery/ResearchPhotos';
 import '@/components/layout/premium-research-surfaces.css';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
@@ -525,7 +526,7 @@ export default function Library() {
                         <h4 className="font-semibold text-sm text-foreground">{o.title}</h4>
                         {o.agency && <p className="text-sm text-muted-foreground mt-1">{o.agency}</p>}
                         {o.description && <p className="text-xs text-muted-foreground mt-1">{o.description}</p>}
-                        {o.deadline && <p className="text-sm text-foreground mt-2">Deadline: {o.deadline}</p>}
+                        {o.deadline && <p className="text-sm text-foreground mt-2">Deadline: {fundingDeadlineLabel(o.deadline)}</p>}
                         {o.amount && <p className="text-sm text-muted-foreground mt-1">{o.amount}</p>}
                         {o.eligibility && <p className="text-sm text-muted-foreground mt-1">Eligibility: {o.eligibility}</p>}
                         <p className="mt-2 text-xs text-muted-foreground">Verify eligibility and program terms at the official source.</p>

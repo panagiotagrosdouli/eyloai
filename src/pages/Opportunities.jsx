@@ -1,5 +1,5 @@
 import { fundingPromptRecords, fundingCoverageNotice, MAX_RANKED_RECORDS, RANKING_LENGTH_RULE } from '@/lib/funding-prompt.mjs';
-import { fundingDeadlineState } from '@/lib/funding-deadline.mjs';
+import { fundingDeadlineLabel, fundingDeadlineState } from '@/lib/funding-deadline.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -492,7 +492,7 @@ ${RANKING_LENGTH_RULE} Use only supplied ids. Do not add opportunities or change
                           <span className="text-primary font-semibold">{opp.typical_amount}</span>
                         )}
                         {opp.deadline && (
-                          <span><span className="font-medium text-foreground">Deadline:</span> {opp.deadline}</span>
+                          <span><span className="font-medium text-foreground">Deadline:</span> {fundingDeadlineLabel(opp.deadline)}</span>
                         )}
                         {opp.categories?.length > 0 && <span><span className="font-medium text-foreground">Field:</span> {opp.categories.join(', ')}</span>}
                         {opp.agency && <span><span className="font-medium text-foreground">Organization:</span> {opp.agency}</span>}
