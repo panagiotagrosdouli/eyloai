@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDeterministicBriefing, dailyBriefingEnabled, generateDailyBriefing, runDailyBriefings } from '../server/daily-briefing.mjs';
+import { MAX_AI_BRIEFINGS_PER_RUN, buildDeterministicBriefing, dailyBriefingEnabled, generateDailyBriefing, runDailyBriefings } from '../server/daily-briefing.mjs';
 
 test('daily briefing is opt-in and profiles without the flag are skipped', () => {
   assert.equal(dailyBriefingEnabled({ data: { daily_briefing_enabled: true } }), true);
@@ -74,4 +74,22 @@ test('daily briefing creates one idempotent notification per enabled owner', asy
   assert.equal(result.checked, 1);
   assert.equal(result.created, 1);
   assert.equal(calls.filter(call => call.path === 'notifications').length, 1);
+});
+
+test('a scheduled run stops calling the AI provider after its limit and still briefs everyone', async (t) => {
+  const keys = ['EYRA_AI_PROVIDER', 'AI_GATEWAY_API_KEY'];
+  const previous = keys.map(key => process.env[key]);
+  t.after(() => keys.forEach((key, i) => { if (previous[i] === undefined) delete process.env[key]; else process.env[key] = previous[i]; }));
+  process.env.EYRA_AI_PROVIDER = 'gateway';
+  process.env.AI_GATEWAY_API_KEY = 'gateway-test-key';
+  const people = MAX_AI_BRIEFINGS_PER_RUN + 3;
+  let providerCalls = 0;
+  const result = await runDailyBriefings({
+    supabase: async (path) => path.startsWith('profiles?')
+      ? Array.from({ length: people }, (_, i) => ({ user_id: `123e4567-e89b-42d3-a456-${String(i).padStart(12, '0')}`, data: { daily_briefing_enabled: true } }))
+      : [],
+    fetcher: async () => { providerCalls += 1; return Response.json({ output_text: JSON.stringify({ title: 'T', summary: 'S', confidence: 'LOW' }) }); },
+  });
+  assert.equal(result.created, people);
+  assert.equal(providerCalls, MAX_AI_BRIEFINGS_PER_RUN);
 });

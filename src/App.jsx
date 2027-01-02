@@ -220,7 +220,7 @@ const AuthenticatedApp = () => {
           {/* The landscape first retrieves real OpenAlex/funding records and
               can render them even when optional EYRA synthesis is offline. */}
           <Route path="/labs/research-landscape" element={<PlanGate minimum="pro"><ResearchBattlefield /></PlanGate>} />
-          <Route path="/labs/team" element={<AiTool minimum="founder"><DreamTeam /></AiTool>} />
+          <Route path="/labs/team" element={<AiTool minimum="pro"><DreamTeam /></AiTool>} />
           <Route path="/labs/impact" element={<AiTool minimum="pro"><ImpactPredictor /></AiTool>} />
           <Route path="/future" element={<Navigate to="/labs/scenario" replace />} />
           <Route path="/futureme" element={<Navigate to="/labs/professional-path" replace />} />
@@ -240,8 +240,8 @@ const AuthenticatedApp = () => {
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/labs/voice" element={<AiTool minimum="pro"><VoiceAssistant /></AiTool>} />
           <Route path="/voice" element={<Navigate to="/labs/voice" replace />} />
-          <Route path="/pitchdeck" element={<AiTool minimum="founder"><PitchDeckBuilder /></AiTool>} />
-          <Route path="/grant-builder" element={<AiTool minimum="founder"><GrantBuilder /></AiTool>} />
+          <Route path="/pitchdeck" element={<AiTool minimum="pro"><PitchDeckBuilder /></AiTool>} />
+          <Route path="/grant-builder" element={<AiTool minimum="pro"><GrantBuilder /></AiTool>} />
           <Route path="/institution" element={<CapabilityGate capability="institution_analytics"><InstitutionAdmin /></CapabilityGate>} />
         </Route>
       </Route>

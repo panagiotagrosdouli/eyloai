@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Check, ArrowRight, Sparkles } from "lucide-react";
-import { PAID_PLAN_CATALOG } from "@/lib/plan-catalog";
+import { PLAN_CATALOG } from "@/lib/plan-catalog";
 import PublicHeader from "./PublicHeader";
 
 export default function PublicPlans({ standalone = false }) {
@@ -23,10 +23,8 @@ export default function PublicPlans({ standalone = false }) {
             Choose the EYLO workspace for your research.
           </Heading>
           <p className="mt-5 text-base leading-7 text-[var(--company-muted)]">
-            Choose a plan for evidence discovery, research projects, learning,
-            productivity and collaboration. Paid access is verified on the
-            server and the workspace keeps the selected plan attached to your
-            account.
+            Start free. Pay only when you need more help from EYRA. Every plan
+            shows how many EYRA answers it includes.
           </p>
         </div>
         <p
@@ -35,8 +33,8 @@ export default function PublicPlans({ standalone = false }) {
         >
           Online checkout is not open yet. Checkout becomes available when billing is enabled.
         </p>
-        <div className="mt-8 grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {PAID_PLAN_CATALOG.map((plan) => (
+        <div className="mt-8 grid items-stretch gap-4 md:grid-cols-3">
+          {PLAN_CATALOG.map((plan) => (
             <article
               key={plan.key}
               className={`flex min-w-0 flex-col rounded-2xl border bg-[var(--company-surface)] p-5 sm:p-6 ${plan.featured ? "border-[#24AAF3] ring-1 ring-[#24AAF3]" : "border-[var(--company-border)]"}`}
@@ -72,10 +70,10 @@ export default function PublicPlans({ standalone = false }) {
                 ))}
               </ul>
               <Link
-                to="/contact"
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--company-border)] px-4 text-center text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 hover:bg-[var(--company-soft)]"
+                to={plan.key === "free" ? "/register" : "/contact"}
+                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-center text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${plan.key === "free" || plan.featured ? "company-primary" : "border border-[var(--company-border)] hover:bg-[var(--company-soft)]"}`}
               >
-                {`Ask about ${plan.name}`}
+                {plan.key === "free" ? "Start free" : `Ask about ${plan.name}`}
                 <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </article>

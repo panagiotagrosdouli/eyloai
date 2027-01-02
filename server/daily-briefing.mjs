@@ -4,6 +4,9 @@ import { gatewayHeaders, gatewayRequestBody, resolveEyraAiProvider } from './eyr
 const MAX_RECORDS = 20;
 const MAX_CONTEXT_CHARS = 14000;
 const PROVIDER_TIMEOUT_MS = 30_000;
+// These briefings run on a schedule, outside each account's monthly allowance.
+// Past this many, people get the plain summary, which uses no AI.
+export const MAX_AI_BRIEFINGS_PER_RUN = 20;
 
 function isoDate(now = new Date()) {
   return now.toISOString().slice(0, 10);
@@ -133,6 +136,7 @@ export async function runDailyBriefings({ supabase, fetcher = globalThis.fetch, 
   const profiles = await supabase('profiles?select=user_id,data&limit=5000');
   const enabled = (profiles || []).filter(row => ownerId(row?.user_id) && dailyBriefingEnabled(row));
   let checked = 0;
+  let aiBriefings = 0;
   let created = 0;
   let skipped = 0;
   let failed = 0;
@@ -155,7 +159,10 @@ export async function runDailyBriefings({ supabase, fetcher = globalThis.fetch, 
         supabase(`monitoring_discoveries?user_id=eq.${encodedUser}&select=data,created_date&order=created_date.desc&limit=${MAX_RECORDS}`),
         supabase(`notifications?user_id=eq.${encodedUser}&select=data,created_date&order=created_date.desc&limit=${MAX_RECORDS}`),
       ]);
-      const briefing = await generateDailyBriefing({ profile, projects, discoveries, notifications }, { fetcher });
+      const input = { profile, projects, discoveries, notifications };
+      const briefing = aiBriefings < MAX_AI_BRIEFINGS_PER_RUN
+        ? await generateDailyBriefing(input, { fetcher }) : buildDeterministicBriefing(input);
+      aiBriefings += 1;
       await supabase('notifications', {
         method: 'POST',
         headers: { Prefer: 'return=minimal' },

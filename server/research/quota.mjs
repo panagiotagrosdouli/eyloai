@@ -1,5 +1,6 @@
 // @ts-nocheck
-import { authenticate } from '../eyra-auth-boundary.mjs';
+import { usageLimitMessage } from '../../src/lib/eyra-usage-policy.mjs';
+import { authenticate, billingActive } from '../eyra-auth-boundary.mjs';
 import { usageState, reserveUsage, releaseUsage } from '../eyra-usage-boundary.mjs';
 import { resolveEyraAiProvider } from '../eyra-ai-provider.mjs';
 
@@ -25,7 +26,7 @@ export async function reserveResearchAction(authorization, { requestHeaders } = 
     throw unavailable();
   }
   if (!reservation.allowed) {
-    throw Object.assign(new Error(`The free plan includes ${usage.limit} EYRA AI actions per month. Upgrade to continue.`),
+    throw Object.assign(new Error(usageLimitMessage({ ...usage, poolExhausted: reservation.poolExhausted, billing: billingActive() })),
       { code: 'PLAN_LIMIT_REACHED', status: 429 });
   }
   return () => releaseUsage(reservation);
