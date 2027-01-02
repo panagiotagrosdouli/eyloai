@@ -1,4 +1,4 @@
-import { checkEyraCitationIds, isSafeEyraSourceUrl } from './eyra-citation-ids.mjs';
+import { bracketEyraCitations, checkEyraCitationIds, isSafeEyraSourceUrl } from './eyra-citation-ids.mjs';
 
 // EYRA agent output may refer to retrieved records only. The agent cannot
 // independently browse, inspect full texts or verify eligibility/deadlines.
@@ -87,7 +87,8 @@ export function validateEyraAgentAnswer(answer, kind, evidence) {
   if (typeof answer !== 'string' || !answer.trim() || answer.length > 100000) throw Object.assign(new Error('Invalid agent response.'), { code: 'INVALID_AGENT_RESPONSE' });
   const sourced = kind === 'research' || kind === 'funding';
   const records = sourced && Array.isArray(evidence?.records) ? evidence.records : [];
-  const checked = checkEyraCitationIds(answer, records);
+  const cited = bracketEyraCitations(answer, records);
+  const checked = checkEyraCitationIds(cited, records);
   if (!checked.valid || (sourced && !checked.citedIds.length)) throw Object.assign(new Error('Agent citations could not be reconciled.'), { code: 'INVALID_AGENT_CITATIONS' });
-  return { answer, citedIds: checked.citedIds, citedSources: checked.citedSources };
+  return { answer: cited, citedIds: checked.citedIds, citedSources: checked.citedSources };
 }

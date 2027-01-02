@@ -22,7 +22,7 @@ function emptyOrThrow(error, options = {}) {
 function isIndividualResearcherName(value) {
   const name = String(value || '').replace(/\s+/g, ' ').trim();
   if (!name || name.split(' ').length > 7) return false;
-  return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group|services?|partnerships?|platform|alliance|council|agency|ministry|federation|union|group|team|hub|forum|observatory|college|school|hospital|clinic|company|publishers?|publishing|press|ltd|inc|gmbh|in|and|for|of|the)\b/i.test(name);
+  return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group|services?|partnerships?|platform|alliance|council|agency|ministry|federation|union|group|team|hub|forum|observatory|college|school|hospital|clinic|company|publishers?|publishing|press|ltd|inc|gmbh|ieee|acm|in|and|for|of|the)\b/i.test(name);
 }
 
 // Some indexes carry publication dates in the future; a "new" paper must already be out.
