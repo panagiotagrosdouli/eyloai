@@ -16,9 +16,9 @@ test('EYLO uses one blue/navy brand palette for all application surfaces', () =>
 
 test('Default blue preference keeps theme-aware colors without inline overrides', () => {
   const prefs = read('src/lib/preferences.js');
-  assert.match(prefs, /prefs\.accent === 'blue'/);
-  assert.match(prefs, /root\.style\.removeProperty\('--primary'\)/);
-  assert.match(prefs, /root\.style\.removeProperty\('--ring'\)/);
+  assert.match(prefs, /prefs\.accent !== 'blue'/);
+  assert.match(prefs, /delete root\.dataset\.accent/);
+  assert.doesNotMatch(prefs, /style\.setProperty\('--primary'/);
 });
 
 test('Corporate landing and public discovery share EYLO blue/navy while signed-in theme tokens remain intact', () => {
