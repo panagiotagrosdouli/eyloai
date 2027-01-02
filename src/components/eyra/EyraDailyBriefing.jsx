@@ -115,7 +115,7 @@ Sound like a trusted co-founder. Be direct and specific. No fluff.`,
             </div>
           )}
           {briefing && !loading && (
-            <div className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-headings:text-sm prose-p:text-foreground/80 prose-li:text-foreground/80 prose-strong:text-primary prose-p:my-1 prose-ul:my-1 prose-headings:mt-3 prose-headings:mb-1.5 text-sm leading-relaxed">
+            <div translate="no" className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-headings:text-sm prose-p:text-foreground/80 prose-li:text-foreground/80 prose-strong:text-primary prose-p:my-1 prose-ul:my-1 prose-headings:mt-3 prose-headings:mb-1.5 text-sm leading-relaxed">
               <ReactMarkdown>{briefing}</ReactMarkdown>
             </div>
           )}

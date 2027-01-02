@@ -169,7 +169,7 @@ function StartupWorkspace({ project, editable, owner, onSaved }) {
       )}
 
       {plan && expanded && (
-        <div className="mt-3 prose prose-sm max-w-none text-sm prose-headings:text-foreground prose-headings:font-semibold prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground prose-headings:text-sm">
+        <div translate="no" className="mt-3 prose prose-sm max-w-none text-sm prose-headings:text-foreground prose-headings:font-semibold prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground prose-headings:text-sm">
           <ReactMarkdown components={{img:()=>null,a:({children})=><span>{children}</span>}}>{plan}</ReactMarkdown>
         </div>
       )}

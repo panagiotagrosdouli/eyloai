@@ -39,8 +39,8 @@ function Points({ points, copy, onShow }) {
     {points.map((item, index) => {
       const [style, Icon] = STATUS_STYLE[item.status];
       return <li key={index} className="min-w-0">
-        <p className={`break-words text-sm leading-6 ${item.status === 'unconfirmed' ? 'text-muted-foreground line-through decoration-destructive/60' : ''}`}>{item.text}</p>
-        {item.quote && <blockquote className="mt-1.5 flex gap-2 break-words rounded-lg bg-secondary/50 px-3 py-2 text-sm leading-6 text-muted-foreground"><Quote size={14} className="mt-1 shrink-0" aria-hidden="true" />{item.quote}</blockquote>}
+        <p translate="no" className={`break-words text-sm leading-6 ${item.status === 'unconfirmed' ? 'text-muted-foreground line-through decoration-destructive/60' : ''}`}>{item.text}</p>
+        {item.quote && <blockquote translate="no" className="mt-1.5 flex gap-2 break-words rounded-lg bg-secondary/50 px-3 py-2 text-sm leading-6 text-muted-foreground"><Quote size={14} className="mt-1 shrink-0" aria-hidden="true" />{item.quote}</blockquote>}
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${style}`}><Icon size={12} aria-hidden="true" />{copy[item.status]}</span>
           {item.page > 0 && <button type="button" onClick={() => onShow(item.page, item.quote)} className="min-h-11 px-1 text-sm font-semibold text-primary underline underline-offset-4">{fill(copy.goTo, { n: item.page })}</button>}
@@ -300,7 +300,7 @@ function OwnedReader({ ownerId }) {
               <div tabIndex={0} role="region" aria-label={copy.compare} className="overflow-x-auto rounded-xl border border-border"><table className="w-full border-collapse text-left text-sm" style={{ minWidth: `${8 + extracted.length * 18}rem` }}>
                 <thead><tr className="border-b border-border"><th scope="col" className="w-32 p-3"><span className="sr-only">{copy.summary}</span></th>{extracted.map(item => <th key={item.id} scope="col" className="break-words p-3 align-bottom font-semibold">{item.title}</th>)}</tr></thead>
                 <tbody>{EXTRACTION_FIELDS.map(field => <tr key={field} className="border-b border-border align-top last:border-0"><th scope="row" className="p-3 font-semibold">{copy.fields[field]}</th>
-                  {extracted.map(item => <td key={item.id} className="p-3">{item.extraction[field].length ? <ul className="space-y-3">{item.extraction[field].map((entry, index) => <li key={index} className="leading-6">{entry.text} <span className={`text-xs font-semibold ${entry.status === 'unconfirmed' ? 'text-destructive' : 'text-muted-foreground'}`}>{copy[entry.status]}</span>{entry.page > 0 && <button type="button" onClick={() => show(item.id, entry.page, entry.quote)} className="block min-h-11 text-sm font-semibold text-primary underline underline-offset-4">{fill(copy.goTo, { n: entry.page })}</button>}</li>)}</ul> : <span className="text-muted-foreground">{copy.notReported}</span>}</td>)}</tr>)}</tbody>
+                  {extracted.map(item => <td key={item.id} className="p-3">{item.extraction[field].length ? <ul className="space-y-3">{item.extraction[field].map((entry, index) => <li key={index} className="leading-6"><span translate="no">{entry.text}</span> <span className={`text-xs font-semibold ${entry.status === 'unconfirmed' ? 'text-destructive' : 'text-muted-foreground'}`}>{copy[entry.status]}</span>{entry.page > 0 && <button type="button" onClick={() => show(item.id, entry.page, entry.quote)} className="block min-h-11 text-sm font-semibold text-primary underline underline-offset-4">{fill(copy.goTo, { n: entry.page })}</button>}</li>)}</ul> : <span className="text-muted-foreground">{copy.notReported}</span>}</td>)}</tr>)}</tbody>
               </table></div>
             </>)}
           </div>
