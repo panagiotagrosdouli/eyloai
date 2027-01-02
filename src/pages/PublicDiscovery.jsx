@@ -100,6 +100,8 @@ export default function PublicDiscovery() {
   const [error, setError] = useState('');
   const [sourceStatus, setSourceStatus] = useState([]);
   const [searchedAs, setSearchedAs] = useState('');
+  const [allPeople, setAllPeople] = useState(false);
+  const shownPeople = allPeople ? data.researchers : data.researchers.slice(0, 4);
   const sourceSessionRef = useRef(null);
   const retryMissing = useRef(false);
   const [retrying, setRetrying] = useState(false);
@@ -192,6 +194,7 @@ export default function PublicDiscovery() {
         setLoading(true);
         setError('');
         setSourceStatus([]);
+        setAllPeople(false);
         setData({ papers: [], researchers: [], institutions: [] });
       }
 
@@ -536,6 +539,21 @@ export default function PublicDiscovery() {
             </section>
 
             <EvidenceTable papers={data.papers} query={searchedAs || initialQuery} />
+
+            <section id="researchers" className="scroll-mt-24">
+              <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">People behind the evidence</p><h2 className="mt-1 font-heading text-2xl font-bold">Researchers</h2><p className="mt-2 text-sm text-muted-foreground">Profiles come from author and topic-matched publication records; this is not an exhaustive directory or a guarantee of expertise, availability or endorsement.</p><Link to={`/find-researchers?q=${encodeURIComponent(initialQuery)}`} className="mt-3 inline-flex text-sm font-semibold text-primary">Explore more researchers <ArrowRight size={13} className="ml-1 mt-1" /></Link></div>
+              {data.researchers.length ? <div className="people-grid">{shownPeople.map(researcher => (
+                <article key={researcher.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-5">
+                  <ResearcherPhoto person={researcher} />
+                  <h3 className="font-heading font-semibold">{researcher.name}</h3><p className="mt-1 text-xs text-muted-foreground">{researcher.institution}</p>
+                  <p className="mt-4 text-xs leading-5 text-muted-foreground">{typeof researcher.works_count === 'number' ? `${researcher.works_count.toLocaleString()} works, ${(researcher.citation_count || 0).toLocaleString()} citations` : 'Author of a matching publication'}</p>
+                  {researcher.papers?.length > 0 && <ul aria-label={`Papers on this topic by ${researcher.name}`} className="mt-2 space-y-1 text-sm leading-5">{researcher.papers.slice(0, 2).map(paper => <li key={paper.title} translate="no">{/^https?:/.test(paper.url) ? <a href={paper.url} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-4">{paper.title}</a> : paper.title}</li>)}</ul>}
+                  <SourceRecordDetails record={researcher} label="View researcher profile" />
+                </article>
+              ))}</div> : <EmptyState>No researcher profiles found for this phrase.</EmptyState>}
+              {shownPeople.length < data.researchers.length && <button type="button" onClick={() => setAllPeople(true)} className="mt-4 min-h-11 rounded-xl border border-border px-5 text-sm font-semibold">Show all {data.researchers.length}</button>}
+            </section>
+
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Your entry point" title="Start here" description="Selected as an intelligible entry path for your level; survey and overview records are preferred when available." papers={groups.start} />
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Frontier scan" title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
@@ -543,18 +561,6 @@ export default function PublicDiscovery() {
             {pageNotice && <p role="status" className="text-sm text-muted-foreground">{pageNotice}</p>}
             {data.papers.length > 0 && paperPage <= 200 && <button type="button" disabled={paging || retrying} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
             {paperPage > 200 && <p className="text-sm text-muted-foreground">Search page limit reached. Refine the topic for further records.</p>}
-
-            <section>
-              <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">People behind the evidence</p><h2 className="mt-1 font-heading text-2xl font-bold">Researchers</h2><p className="mt-2 text-sm text-muted-foreground">Profiles come from author and topic-matched publication records; this is not an exhaustive directory or a guarantee of expertise, availability or endorsement.</p><Link to={`/find-researchers?q=${encodeURIComponent(initialQuery)}`} className="mt-3 inline-flex text-sm font-semibold text-primary">Explore more researchers <ArrowRight size={13} className="ml-1 mt-1" /></Link></div>
-              {data.researchers.length ? <div className="people-grid">{data.researchers.map(researcher => (
-                <article key={researcher.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-5">
-                  <ResearcherPhoto person={researcher} />
-                  <h3 className="font-heading font-semibold">{researcher.name}</h3><p className="mt-1 text-xs text-muted-foreground">{researcher.institution}</p>
-                  <p className="mt-4 text-xs leading-5 text-muted-foreground">{typeof researcher.works_count === 'number' ? `${researcher.works_count.toLocaleString()} works, ${(researcher.citation_count || 0).toLocaleString()} citations` : 'Author of a matching publication'}</p>
-                  <SourceRecordDetails record={researcher} label="View researcher profile" />
-                </article>
-              ))}</div> : <EmptyState>No researcher profiles found for this phrase.</EmptyState>}
-            </section>
 
             <section>
               <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">Research ecosystem</p><h2 className="mt-1 font-heading text-2xl font-bold">Institutions</h2></div>

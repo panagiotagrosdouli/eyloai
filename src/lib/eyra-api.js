@@ -320,6 +320,11 @@ export async function searchResearchPeopleByPublications(question, limit = 25, s
     // First and last authors lead a study. Taking them first spreads a short list
     // over many papers instead of filling it from the first long author list.
     const leads = authorships => authorships.filter((_, index) => index === 0 || index === authorships.length - 1);
+    // The papers on this topic that list each person, so a result can say why it is here.
+    const topicPapers = new Map();
+    for (const work of works) for (const id of new Set((work.authorships || []).map(item => String(item.author?.id || '')))) {
+      if (id) topicPapers.set(id, [...(topicPapers.get(id) || []), { title: String(work.title || '').slice(0, 300), year: work.publication_year || null, url: work.doi || work.id || '' }]);
+    }
     const passes = includeAllAuthors ? [works] : [works.map(work => ({ authorships: leads(work.authorships || []) })), works];
     for (const work of passes.flat()) {
       for (const authorship of work.authorships || []) {
@@ -343,18 +348,18 @@ export async function searchResearchPeopleByPublications(question, limit = 25, s
           academic_role: null, academic_role_verified: false,
           profile_photo_url: null, photo_status: 'unavailable',
           data_source: 'OpenAlex publication authorship',
-          country, research_areas: topic,
+          country, research_areas: topic, papers: (topicPapers.get(id) || []).filter(paper => paper.title),
           orcid: normalizeOrcid(author.orcid || author.ids?.orcid || author.observed_orcids?.[0]),
           biography: 'This person is listed as an author on scholarly records matching the search. The matched query is not a verified specialty or biography.',
           research_topics_source: 'Matched publication search query (not a verified author specialty)',
           works_count: null, citation_count: null,
           profile_url: `https://openalex.org/authors/${id.split('/').pop()}`,
         });
-        if (!includeAllAuthors && people.size >= limit) break;
       }
-      if (!includeAllAuthors && people.size >= limit) break;
     }
-    const results = [...people.values()];
+    // Most matching papers first. The sort is stable, so lead authors stay ahead of the rest.
+    const results = includeAllAuthors ? [...people.values()]
+      : [...people.values()].sort((left, right) => right.papers.length - left.papers.length).slice(0, limit);
     // OpenAlex author searches are frequently empty for topical queries, while
     // the works response exposes the matching publication count. Keep that
     // source pagination signal alongside the array without changing the array
