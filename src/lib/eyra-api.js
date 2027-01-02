@@ -2,6 +2,7 @@ import { authorSearchParams } from './author-name-search.mjs';
 import { fetchScholarlyWithDeadline as fetchWithTimeout } from './scholarly-fetch-deadline.mjs';
 import { normalizeDoi } from './citation-verification.mjs';
 import { apiUrl } from './api-url.js';
+import { englishTopic } from './eyra-retrieval-plan.mjs';
 import { buildScholarlyQuery, topicWords } from './scholarly-query.mjs';
 import { discoveryGatewayError } from './discovery-gateway-error.mjs';
 // EYRA Discovery Engine — Real Data Sources
@@ -283,7 +284,8 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
 // Find named people from real scholarly authorships when an OpenAlex author-name
 // search does not surface candidates for a subject such as "PhD in robotics".
 // Publication authorship is not proof of professor rank or supervisor availability.
-export async function searchResearchPeopleByPublications(query, limit = 25, strictOptions = {}) {
+export async function searchResearchPeopleByPublications(question, limit = 25, strictOptions = {}) {
+  const query = englishTopic(question) || question;
   try {
     const includeAllAuthors = strictOptions.includeAllAuthors === true;
     const topic = String(query || '').replace(/\bph\.?d\.?(?=\W|$)|\bdoctorate\b|\bdoctoral\b|\bin\b/gi, ' ').replace(/\s+/g, ' ').trim() || String(query || '').trim();
@@ -808,8 +810,11 @@ export function rankPaperRecords(records, query, options = {}) {
 }
 
 // Retrieve broadly, preserve source health, deduplicate, then rank for the user's level and goal.
-export async function searchAllPapersWithStatus(query, options = {}) {
+export async function searchAllPapersWithStatus(question, options = {}) {
   options.signal?.throwIfAborted();
+  // The indexes are mostly English, so a Greek question is searched by its English topic.
+  const translated = englishTopic(question);
+  const query = translated || question;
   const normalizedProfile = normalizeRankingProfile(query, options);
   const proxyBaseUrl = options && typeof options === 'object' && 'proxyBaseUrl' in options
     ? options.proxyBaseUrl
@@ -878,6 +883,7 @@ export async function searchAllPapersWithStatus(query, options = {}) {
     papers: rankPaperRecords(sources.flat(), query, normalizedProfile),
     europe_pmc_cursor: nextEuropePmcCursor,
     source_status: sourceStatus,
+    searched_as: translated || '',
     available_source_count: sourceStatus.filter(source => source.status === 'available').length,
     unavailable_source_count: sourceStatus.filter(source => source.status === 'unavailable').length,
   };
