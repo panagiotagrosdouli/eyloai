@@ -146,7 +146,7 @@ export function locateQuote(quote, pages, statedPage = 0) {
 }
 
 /** Figures in a statement that its own quotation does not contain. */
-function strayNumbers(text, quote) {
+export function strayNumbers(text, quote) {
   const figures = value => (String(value).match(/\d+(?:[.,]\d+)*/g) || []).map(number => number.replace(/,(?=\d{3}(?:\D|$))/g, '').replace(',', '.'));
   const known = new Set(figures(quote));
   return [...new Set(figures(text).filter(number => !known.has(number)))];
