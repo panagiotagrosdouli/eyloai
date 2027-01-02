@@ -6,9 +6,11 @@ import '@/styles/premium-global.css'
 import '@/styles/eylo-eyra-design-polish.css'
 import '@/styles/eylo-global-design.css'
 import { initPreferences } from '@/lib/preferences'
+import { startInterfaceLanguage } from '@/lib/interface-language.js'
 
 // Apply saved display, language, and accessibility preferences before React renders.
 initPreferences();
+startInterfaceLanguage();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <App />

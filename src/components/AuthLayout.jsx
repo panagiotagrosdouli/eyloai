@@ -1,3 +1,4 @@
+import LanguageSelect from "@/components/marketing/LanguageSelect";
 import ThemeToggle from "@/components/marketing/ThemeToggle";
 import "@/pages/landing.css";
 import React from "react";
@@ -33,6 +34,7 @@ export default function AuthLayout({
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
           <div className="eylo-auth-topbar-actions flex items-center gap-1">
+            <LanguageSelect />
             <ThemeToggle />
             <Link
               to="/discover"

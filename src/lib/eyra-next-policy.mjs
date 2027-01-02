@@ -3,6 +3,8 @@
  * The model prompt is advice, not authorization: server-side RLS, consent,
  * quota, tool validation and citation checks remain mandatory.
  */
+import { WORLD_LANGUAGES } from './world-languages.mjs';
+
 export const EYRA_MODES = Object.freeze([
   { id: 'research', label: 'Research', prompt: 'Research analyst: synthesize retrieved literature, methods, limitations, competing explanations, and defensible gaps.' },
   { id: 'strategy', label: 'Strategy', prompt: 'Strategic advisor: build decision options, assumptions, risks, trade-offs, and testable milestones.' },
@@ -21,10 +23,8 @@ export const EYRA_QUICK_COMMANDS = Object.freeze([
   { id: 'roadmap', label: 'Build a roadmap', prompt: 'Build a phased research and innovation roadmap with milestones, dependencies, decision gates, and evidence needs.' },
 ]);
 
-export const EYRA_LANGUAGE_NAMES = Object.freeze({
-  en: 'English', el: 'Greek', fr: 'French', de: 'German', es: 'Spanish', it: 'Italian',
-  pt: 'Portuguese', ar: 'Arabic', zh: 'Chinese', ja: 'Japanese', ko: 'Korean', tr: 'Turkish',
-});
+/** @type {Readonly<Record<string, string>>} */
+export const EYRA_LANGUAGE_NAMES = Object.freeze(Object.fromEntries(WORLD_LANGUAGES.map(({ code, english }) => [code, english])));
 
 export const EYRA_STYLE_INSTRUCTIONS = Object.freeze({
   concise: 'Keep the answer concise: lead with the conclusion and use no more than five bullets unless essential.',

@@ -1,3 +1,4 @@
+import { getPreferenceLocale } from '@/lib/preferences';
 import { EyraOrb } from '@/components/brand/BrandLogo';
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -79,7 +80,7 @@ Sound like a trusted co-founder. Be direct and specific. No fluff.`,
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-foreground">EYRA Daily Briefing</span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 font-medium">
-              {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+              {new Date().toLocaleDateString(getPreferenceLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}
             </span>
           </div>
           <p className="text-[10px] text-muted-foreground">Personalized intelligence from your AI co-founder</p>
@@ -114,7 +115,7 @@ Sound like a trusted co-founder. Be direct and specific. No fluff.`,
             </div>
           )}
           {briefing && !loading && (
-            <div className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-headings:text-sm prose-p:text-foreground/80 prose-li:text-foreground/80 prose-strong:text-primary prose-p:my-1 prose-ul:my-1 prose-headings:mt-3 prose-headings:mb-1.5 text-sm leading-relaxed">
+            <div translate="no" className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-headings:text-sm prose-p:text-foreground/80 prose-li:text-foreground/80 prose-strong:text-primary prose-p:my-1 prose-ul:my-1 prose-headings:mt-3 prose-headings:mb-1.5 text-sm leading-relaxed">
               <ReactMarkdown>{briefing}</ReactMarkdown>
             </div>
           )}

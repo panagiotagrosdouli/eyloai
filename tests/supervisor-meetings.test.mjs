@@ -181,7 +181,8 @@ test('worldwide PhD author search can filter by institution country without impl
   const client = readFileSync(new URL('../src/lib/eyra-api.js', import.meta.url), 'utf8');
   const ui = readFileSync(new URL('../src/pages/Researchers.jsx', import.meta.url), 'utf8');
   assert.match(proxy, /Country must be an ISO two-letter code/);
-  assert.match(proxy, /last_known_institutions\.country_code/);
+  assert.match(proxy, /authorSearchParams\(query, country\)/);
+  assert.match(readFileSync(new URL('../src/lib/author-name-search.mjs', import.meta.url), 'utf8'), /last_known_institutions\.country_code/);
   assert.match(client, /strictOptions\.country/);
   assert.match(ui, /Worldwide — all countries/);
   assert.match(ui, /indexed institutional affiliation/);

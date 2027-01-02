@@ -13,4 +13,4 @@
 /* Light travels each line in turn, through EYRA and on to the project. */
 @keyframes convergence-light { 0% { stroke-dashoffset: 1.05; opacity: 1; } 50% { stroke-dashoffset: .05; opacity: 1; } 51%, 100% { stroke-dashoffset: .05; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .convergence path, .convergence .convergence-light { animation: none; } }
-
+.convergence { direction: ltr; }

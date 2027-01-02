@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import LanguageSelect from "./LanguageSelect";
 import ThemeToggle from "./ThemeToggle";
 import "@/pages/landing.css";
 
@@ -26,6 +27,7 @@ export default function PublicHeader() {
           <Link to="/contact" className="hidden sm:block">
             Contact
           </Link>
+          <LanguageSelect />
           <ThemeToggle />
           <Link
             to="/discover"

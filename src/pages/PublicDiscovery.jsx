@@ -3,6 +3,7 @@ import SkipToContent from '@/components/SkipToContent';
 import { createDiscoverySourceSession, retainDiscoveryPapers } from '@/lib/discovery-source-session.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import LibrarySaveAction from '@/components/discovery/LibrarySaveAction';
+import LanguageSelect from '@/components/marketing/LanguageSelect';
 import ThemeToggle from '@/components/marketing/ThemeToggle';
 import '@/pages/landing.css';
 import '@/components/layout/premium-public-surfaces.css';
@@ -367,7 +368,7 @@ export default function PublicDiscovery() {
             <button type="submit" className="rounded-lg company-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--company-soft)]">Refine</button>
           </form>
           <Link to={workspaceHref} className="hidden min-h-11 shrink-0 items-center rounded-xl bg-[var(--company-soft)] px-4 py-2 text-sm font-semibold text-[var(--company-muted)] sm:inline-flex">{workspaceLabel}</Link>
-          <div className="ml-auto sm:ml-0"><ThemeToggle /></div>
+          <div className="ml-auto flex items-center gap-2 sm:ml-0"><LanguageSelect className="is-compact" /><ThemeToggle /></div>
         </div>
       </header>
 

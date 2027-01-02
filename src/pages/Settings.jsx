@@ -15,7 +15,7 @@ import { collectWorkspaceExport, assertWorkspaceExportOwner, fetchWorkspaceExpor
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import EyraMemoryManager from '@/components/eyra/EyraMemoryManager';
 import MobileInstallGuide from '@/components/settings/MobileInstallGuide.jsx';
-import { INTERFACE_LOCALES } from '@/lib/interface-locale.mjs';
+import { WORLD_LANGUAGES } from '@/lib/world-languages.mjs';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -27,21 +27,6 @@ const SECTIONS = [
   { id: 'accessibility', label: 'Accessibility', icon: Eye },
   { id: 'privacy', label: 'Privacy', icon: Shield },
   { id: 'subscription', label: 'Subscription', icon: CreditCard },
-];
-
-const LANGUAGES = [
-  { code: 'en', label: 'English', flag: '🇬🇧' },
-  { code: 'el', label: 'Greek / Ελληνικά', flag: '🇬🇷' },
-  { code: 'fr', label: 'French / Français', flag: '🇫🇷' },
-  { code: 'de', label: 'German / Deutsch', flag: '🇩🇪' },
-  { code: 'es', label: 'Spanish / Español', flag: '🇪🇸' },
-  { code: 'it', label: 'Italian / Italiano', flag: '🇮🇹' },
-  { code: 'pt', label: 'Portuguese / Português', flag: '🇵🇹' },
-  { code: 'ar', label: 'Arabic / العربية', flag: '🇸🇦' },
-  { code: 'zh', label: 'Chinese / 中文', flag: '🇨🇳' },
-  { code: 'ja', label: 'Japanese / 日本語', flag: '🇯🇵' },
-  { code: 'ko', label: 'Korean / 한국어', flag: '🇰🇷' },
-  { code: 'tr', label: 'Turkish / Türkçe', flag: '🇹🇷' },
 ];
 
 const THEMES = [
@@ -369,9 +354,9 @@ function OwnedSettings({ ownerId }) {
       case 'language':
         return (
           <div>
-            <SectionHeader title="Language" desc="EYLO navigation and shared controls follow this language. EYRA replies, speech recognition, and voice playback use it too; specialist research copy may remain in English until reviewed." />
+            <SectionHeader title="Language" desc="EYLO screens, EYRA replies, speech recognition and voice playback use this language. Most screen text is translated by computer. Text about deleting, payments and privacy can stay in English, and the English text is the reference." />
             <div className="grid gap-3 sm:grid-cols-2">
-              {LANGUAGES.filter(lang => INTERFACE_LOCALES.includes(lang.code)).map(lang => (
+              {WORLD_LANGUAGES.map(lang => (
                 <button
                   type="button"
                   key={lang.code}
@@ -379,8 +364,7 @@ function OwnedSettings({ ownerId }) {
                   onClick={() => savePrefs({ language: lang.code })}
                   className={`flex items-center gap-3 p-3.5 rounded-xl border text-left transition-all ${prefs.language === lang.code ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/30'}`}
                 >
-                  <span className="text-lg">{lang.flag}</span>
-                  <span className="text-sm font-medium text-foreground">{lang.label}</span>
+                  <span translate="no" className="text-sm font-medium text-foreground"><span lang={lang.code}>{lang.name}</span>{lang.name !== lang.english && <span className="ml-2 font-normal text-muted-foreground">{lang.english}</span>}</span>
                   {prefs.language === lang.code && <Check size={13} aria-hidden="true" className="text-primary ml-auto" />}
                 </button>
               ))}

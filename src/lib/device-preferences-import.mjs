@@ -1,6 +1,7 @@
+import { WORLD_LANGUAGE_CODES } from './world-languages.mjs';
 export const MAX_DEVICE_PREFERENCES_BYTES = 256 * 1024;
 const OPTIONS = Object.freeze({
-  language: ['en','el','fr','de','es','it','pt','ar','zh','ja','ko','tr'],
+  language: WORLD_LANGUAGE_CODES,
   theme: ['light','dark','system'],
   accent: ['blue','purple','teal','green','orange','red'],
   voice_style: ['professional','academic','friendly','executive'],
