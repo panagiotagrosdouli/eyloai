@@ -922,10 +922,12 @@
       "source_files": [
         "src/lib/eylo-files.mjs",
         "src/pages/EyloFiles.jsx",
-        "src/services/eylo-files.mjs"
+        "src/services/eylo-files.mjs",
+        "src/pages/PdfReader.jsx"
       ],
       "automated_test_files": [
-        "tests/eylo-files.test.mjs"
+        "tests/eylo-files.test.mjs",
+        "tests/pdf-evidence.test.mjs"
       ],
       "migration_files": [
         "supabase/migrations/20261112190430_eylo_files.sql",
@@ -1010,10 +1012,12 @@
         "exact-commit regression and end-to-end evidence"
       ],
       "source_files": [
-        "src/pages/DocumentEditor.jsx"
+        "src/pages/DocumentEditor.jsx",
+        "src/pages/SharedDocuments.jsx"
       ],
       "automated_test_files": [
-        "tests/eylo-files.test.mjs"
+        "tests/eylo-files.test.mjs",
+        "tests/shared-documents.test.mjs"
       ],
       "migration_files": [
         "supabase/migrations/20261112190430_eylo_files.sql",

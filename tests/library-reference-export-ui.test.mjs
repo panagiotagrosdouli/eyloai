@@ -5,11 +5,11 @@ import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../src/pages/Library.jsx', import.meta.url), 'utf8');
 
 test('authenticated Library exports filtered saved papers, not unrequested unfiltered records', () => {
-  assert.match(source, /const filteredPapers = focusedPaperId[\s\S]*?: filter\(papers, \['title', 'authors', 'source'\]\)/);
+  assert.match(source, /const filteredPapers = focusedPaperId[\s\S]*?: filter\(papers, \['title', 'authors', 'source', 'tags'\]\)/);
   assert.match(source, /toBibTeX\(filteredPapers\)/);
   assert.match(source, /toRIS\(filteredPapers\)/);
   assert.match(source, /filteredPapers\.slice\(0, visibleCount\)\.map/);
-  assert.doesNotMatch(source, /filter\(papers, \['title', 'authors', 'source'\]\)\.map/);
+  assert.doesNotMatch(source, /filter\(papers, \['title', 'authors', 'source', 'tags'\]\)\.map/);
   assert.match(source, /Export BibTeX/);
   assert.match(source, /Export RIS/);
   assert.match(source, /eylo-saved-papers\.bib/);

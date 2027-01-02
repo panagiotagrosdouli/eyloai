@@ -7,11 +7,13 @@ import { fetchCitationMetadata } from '@/lib/citation-metadata';
 import {
   CITATION_STYLES, checkSectionDraft, citationKey, citationRecord, citedKeys, compileManuscript, manuscriptMarkdown, sectionDraftPrompt,
 } from '@/lib/paper-citations.mjs';
+import { manuscriptHtml, manuscriptLatex } from '@/lib/manuscript-export.mjs';
 import { toBibTeX } from '@/utils/citation-export';
 
 const PAGE = 200;
 const MAX_PAGES = 10;
 const MAX_DRAFT_SOURCES = 8;
+const NONE = [];
 const STYLE_KEY = 'eylo:citation-style';
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50';
 
@@ -35,15 +37,20 @@ function download(content, filename, type) {
 
 /** Reference text holds only *italic* markers; render those without an HTML parser. */
 function ReferenceText({ value }) {
-  return value.split(/(\*[^*]+\*)/).map((part, index) => /^\*[^*]+\*$/.test(part) ? <em key={index}>{part.slice(1, -1)}</em> : part);
+  return value.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/).map((part, index) => /^\*\*[^*]+\*\*$/.test(part) ? <strong key={index}>{part.slice(2, -2)}</strong> : /^\*[^*]+\*$/.test(part) ? <em key={index}>{part.slice(1, -1)}</em> : part);
 }
 
 /**
  * Cite-while-you-write for the document editor. The draft stores library keys;
  * this panel shows and exports the formatted citations and reference list.
  */
-export default function ManuscriptTools({ ownerId, body, name, disabled, onInsert }) {
-  const [papers, setPapers] = useState([]);
+export default function ManuscriptTools({ ownerId, body, name, disabled, onInsert, extraPapers = NONE, onCite = undefined }) {
+  const [library, setPapers] = useState([]);
+  // A shared document also carries the papers its other authors cited.
+  const papers = useMemo(() => {
+    const own = new Set(library.map(paper => paper.id));
+    return [...library, ...extraPapers.filter(paper => !own.has(paper.id)).map(paper => ({ ...paper, shared: true }))];
+  }, [library, extraPapers]);
   const [state, setState] = useState('loading');
   const [complete, setComplete] = useState(true);
   const [query, setQuery] = useState('');
@@ -90,17 +97,18 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
   // Indexes often omit volume, pages and some authors. Ask Crossref once for
   // each cited DOI and keep its answer on the private library record.
   const completeDetails = useCallback(async list => {
-    const pending = list.filter(paper => paper.doi && !paper.citation_metadata && !lookups.current.has(paper.id));
+    const pending = list.filter(paper => paper.doi && !paper.shared && !paper.citation_metadata && !lookups.current.has(paper.id));
     for (const paper of pending) {
       lookups.current.add(paper.id);
       const metadata = await fetchCitationMetadata(paper.doi).catch(() => null);
       if (!alive.current) return;
       if (!metadata) continue;
       setPapers(current => current.map(item => item.id === paper.id ? { ...item, citation_metadata: metadata } : item));
+      onCite?.([{ ...paper, citation_metadata: metadata }]);
       // The formatted reference works without this write; it only saves a later lookup.
       await base44.entities.SavedPaper.update(paper.id, { citation_metadata: metadata }, ownerId).catch(() => {});
     }
-  }, [ownerId]);
+  }, [ownerId, onCite]);
 
   useEffect(() => {
     if (state !== 'ready') return undefined;
@@ -126,6 +134,7 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
   const cite = list => {
     const keys = list.map(citationKey).filter(Boolean);
     if (!keys.length) return;
+    onCite?.(list);
     onInsert(`[${keys.map(key => `@${key}`).join('; ')}]`);
     setMessage(`${keys.length === 1 ? 'Citation' : `${keys.length} citations`} added at the cursor.`);
     setChosen([]);
@@ -139,6 +148,17 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
       if (format === 'docx') {
         const { createManuscriptDocx } = await import('@/lib/manuscript-docx.mjs');
         download(await createManuscriptDocx(compiled), filename('docx'));
+      } else if (format === 'tex') {
+        const base = filename('tex').replace(/\.tex$/, '').normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'paper';
+        download(manuscriptLatex(body, compiled, base), `${base}.tex`, 'application/x-tex;charset=utf-8');
+        if (compiled.references.length) download(toBibTeX(compiled.references.map(item => item.paper), { keyFor: citationKey }), `${base}.bib`, 'application/x-bibtex;charset=utf-8');
+      } else if (format === 'pdf') {
+        const frame = document.createElement('iframe');
+        frame.title = 'Print preview'; frame.setAttribute('sandbox', 'allow-same-origin allow-modals'); frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
+        frame.srcdoc = manuscriptHtml(compiled, { title: filename('pdf').replace(/\.pdf$/, ''), language: /\p{Script=Greek}/u.test(body) ? 'el' : 'en' });
+        await new Promise(resolve => { frame.onload = resolve; document.body.append(frame); });
+        frame.contentWindow.addEventListener('afterprint', () => frame.remove(), { once: true });
+        frame.contentWindow.print();
       } else if (format === 'md') download(manuscriptMarkdown(compiled), filename('formatted.md'), 'text/markdown;charset=utf-8');
       else download(toBibTeX(compiled.references.map(item => item.paper), { keyFor: citationKey }), filename('bib'), 'application/x-bibtex;charset=utf-8');
       if (alive.current) setMessage(compiled.unresolved.length || compiled.malformed.length ? 'Exported. Some citations could not be matched and were left as they are.' : 'Exported.');
@@ -238,6 +258,8 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
             <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('docx')} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{exporting ? <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" /> : <FileDown size={15} aria-hidden="true" />}Export to Word</button>
             <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('md')} className={button}>Formatted Markdown</button>
             <button type="button" disabled={disabled || exporting || !compiled.references.length} onClick={() => void exportPaper('bib')} className={button}>BibTeX</button>
+            <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('tex')} className={button}>LaTeX</button>
+            <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('pdf')} className={button}>Print or save as PDF</button>
           </div>
         </div>
       </div>

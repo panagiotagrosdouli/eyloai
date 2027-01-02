@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import EyraResearchCompanion from '@/components/eyra/EyraResearchCompanion';
 import PaperSummary from '@/components/eyra/PaperSummary';
+import PaperTags, { paperTags } from '@/components/library/PaperTags';
+import ReferenceImport from '@/components/library/ReferenceImport';
 import ConnectedPapers from '@/components/library/ConnectedPapers';
 import CitationVerification from '@/components/library/CitationVerification';
 import { citationVerificationScopeKey } from '@/lib/citation-verification-scope.mjs';
@@ -80,6 +82,7 @@ export default function Library() {
   const [scopeProject, setScopeProject] = useState(null);
   const [visibleCount, setVisibleCount] = useState(50);
   const [searchTerm, setSearchTerm] = useState('');
+  const [tagFilter, setTagFilter] = useState('');
   const [loadNotice, setLoadNotice] = useState('');
   const [failedCollections, setFailedCollections] = useState([]);
   const [hasMore, setHasMore] = useState({ papers: false, researchers: false, opportunities: false });
@@ -275,7 +278,8 @@ export default function Library() {
 
   const filteredPapers = focusedPaperId
     ? withinProject(papers).filter(paper => String(paper.id) === focusedPaperId)
-    : filter(papers, ['title', 'authors', 'source']);
+    : filter(papers, ['title', 'authors', 'source', 'tags']).filter(paper => !tagFilter || paperTags(paper).includes(tagFilter));
+  const allTags = [...new Set(withinProject(papers).flatMap(paperTags))].sort((a, b) => a.localeCompare(b));
   const filteredResearchers = filter(researchers, ['name', 'institution', 'research_areas']);
   const filteredOpportunities = filter(opportunities, ['title', 'description', 'type']);
   const allParams = new URLSearchParams(searchParams);
@@ -410,7 +414,10 @@ export default function Library() {
           {/* Papers */}
           {tab === 'papers' && (
             <div className="space-y-3">
-              {user?.id && !projectId && !focusedPaperId && <ReferenceImportPreview key={scopeKey} />}
+              {user?.id && !projectId && !focusedPaperId && <ReferenceImport key={`import-${scopeKey}`} ownerId={user.id} onSaved={loadAll} />}
+              {!focusedPaperId && allTags.length > 0 && <label className="flex flex-wrap items-center gap-2 text-sm font-medium">Tag
+                <select aria-label="Filter by tag" value={allTags.includes(tagFilter) ? tagFilter : ''} onChange={event => setTagFilter(event.target.value)} className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="">All tags</option>{allTags.map(tag => <option key={tag}>{tag}</option>)}</select></label>}
+              {user?.id && !projectId && !focusedPaperId && <details className="text-sm"><summary className="min-h-11 cursor-pointer py-3 text-muted-foreground">Check a reference in public indexes without saving it</summary><ReferenceImportPreview key={scopeKey} /></details>}
               {!failedCollections.includes('papers') && filteredPapers.length > 0 && (
                 <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3" aria-label="Export saved publications">
                   <p className="text-xs leading-5 text-muted-foreground">
@@ -447,6 +454,7 @@ export default function Library() {
                         {p.doi && <p className="mt-1 break-all text-xs text-muted-foreground">DOI: {p.doi}</p>}
                         {p.identity_warning && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. Check the original source before treating this as a verified publication.</p>}
                         <CitationVerification key={citationVerificationScopeKey(user?.id, p)} paper={p} />
+                        <PaperTags paper={p} ownerId={user?.id} onChange={(id, tags) => setPapers(previous => previous.map(item => item.id === id ? { ...item, tags } : item))} />
                         <ConnectedPapers paper={p} />
                         {(p.is_retracted === true || p.publication_status === 'retracted') && <p className="mt-2 text-sm font-medium text-red-700 dark:text-red-300">Retracted publication — do not rely on its findings as valid evidence. Consult the original source for the retraction notice.</p>}
                         {(p.year_conflict === true || p.publication_date_conflict === true) && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Publication dates differ across scholarly sources. Verify the original records before citing.</p>}

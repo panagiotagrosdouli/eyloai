@@ -423,6 +423,7 @@ try:
         print('NOT ACTIVATED: account deletion lifecycle intentionally excluded from restoration.', flush=True)
     if not bundle_replay:
         sql((ROOT / 'tests/integration/authorization-hardening-postgres.sql').read_text())
+        sql((ROOT / 'tests/integration/shared-documents-postgres.sql').read_text())
         print('PASS: owner-only team management, no invite rejoin, account lock inside elevated functions, no client TRUNCATE.', flush=True)
     export_tables = json.loads(subprocess.check_output(['node', '--input-type=module', '-e',
         "import { WORKSPACE_EXPORT_TABLES } from './src/lib/workspace-export.mjs'; process.stdout.write(JSON.stringify(WORKSPACE_EXPORT_TABLES));"], cwd=ROOT, text=True))

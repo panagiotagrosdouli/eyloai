@@ -9,6 +9,9 @@ export const CITATION_STYLES = Object.freeze([
   { id: 'chicago', label: 'Chicago (author-date)', heading: 'References' },
   { id: 'ieee', label: 'IEEE', heading: 'References' },
   { id: 'vancouver', label: 'Vancouver', heading: 'References' },
+  { id: 'harvard', label: 'Harvard (Cite Them Right)', heading: 'References' },
+  { id: 'ama', label: 'AMA 11', heading: 'References' },
+  { id: 'nature', label: 'Nature', heading: 'References' },
 ]);
 export const citationStyle = id => CITATION_STYLES.find(style => style.id === id) || CITATION_STYLES[0];
 
@@ -125,6 +128,7 @@ export function citedKeys(body) {
 
 const initials = (given, separator = ' ') => text(given).split(/[\s.]+/).filter(Boolean)
   .map(word => word.split('-').filter(Boolean).map(part => `${[...part][0].toUpperCase()}.`).join('-')).join(separator);
+const NUMERIC = new Set(['ieee', 'vancouver', 'ama', 'nature']);
 const compactInitials = given => initials(given, '').replace(/[.-]/g, '');
 const joinList = (names, last, oxford = true) => names.length < 2 ? names[0] || ''
   : names.length === 2 ? `${names[0]} ${last} ${names[1]}` : `${names.slice(0, -1).join(', ')}${oxford ? ',' : ''} ${last} ${names.at(-1)}`;
@@ -164,6 +168,25 @@ function formatReference(record, style, letter = '') {
     const issueData = `${record.year || 'date unknown'}${volume || issue || pages ? ';' : ''}${volume}${issue ? `(${issue})` : ''}${pages ? `:${pages.replace('–', '-')}` : ''}`;
     return [sentence(lead), sentence(title), sentence(container), sentence(house ? `${house}; ${issueData}` : issueData), doi ? `doi: ${doi}` : url && `Available from: ${url}`].filter(Boolean).join(' ');
   }
+  if (style === 'harvard') {
+    const names = authors.map(person => text(`${person.family}${person.given ? `, ${initials(person.given, '')}` : ''}`));
+    const lead = names.length > 3 ? `${names[0]} *et al.*` : names.length < 2 ? names[0] || '' : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+    const shown = own ? em(title) : `'${title}'`;
+    const rest = [em(container), volume && `${volume}${issue ? `(${issue})` : ''}`, pages && `${pages.includes('–') ? 'pp.' : 'p.'} ${pages}`, house].filter(Boolean).join(', ');
+    return `${lead ? `${lead} (${year}) ${shown}` : `${shown} (${year})`}${rest ? `${own ? '.' : ','} ${rest}` : ''}.${url ? ` Available at: ${url}.` : ''}`;
+  }
+  if (style === 'ama') {
+    const names = authors.map(person => text(`${person.family} ${compactInitials(person.given)}`));
+    const lead = names.length > 6 ? `${names.slice(0, 3).join(', ')}, et al` : names.join(', ');
+    const place = `${record.year || 'date unknown'}${volume || issue || pages ? ';' : ''}${volume}${issue ? `(${issue})` : ''}${pages ? `:${pages.replace('–', '-')}` : ''}`;
+    return [sentence(lead), own ? sentence(em(title)) : sentence(title), container && `${em(container)}.`, sentence(house ? `${house}; ${place}` : place), doi ? `doi:${doi}` : url].filter(Boolean).join(' ');
+  }
+  if (style === 'nature') {
+    const names = authors.map(person => text(`${person.family}${person.given ? `, ${initials(person.given)}` : ''}`));
+    const lead = names.length > 5 ? `${names[0]} et al.` : names.length < 2 ? names[0] || '' : `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`;
+    const place = [em(container), volume && `**${volume}**${pages ? ',' : ''}`, pages, house && `(${house}, ${record.year || 'n.d.'})`, !house && `(${record.year || 'n.d.'})`].filter(Boolean).join(' ');
+    return [lead, own ? sentence(em(title)) : sentence(title), `${place}.`, url].filter(Boolean).join(' ');
+  }
   const names = authors.map(person => text(`${person.family}${person.given ? `, ${initials(person.given)}` : ''}`));
   const lead = names.length > 20 ? `${names.slice(0, 19).join(', ')}, . . . ${names.at(-1)}`
     : names.length < 2 ? names[0] || '' : `${names.slice(0, -1).join(', ')}, & ${names.at(-1)}`;
@@ -176,6 +199,7 @@ function formatReference(record, style, letter = '') {
 function inTextName({ authors, title }, style) {
   if (!authors.length) return `"${shortTitle(title)}"`;
   if (authors.length === 1) return authors[0].family;
+  if (style === 'harvard' && authors.length === 3) return `${authors[0].family}, ${authors[1].family} and ${authors[2].family}`;
   if (authors.length === 2) return `${authors[0].family} ${style === 'apa' ? '&' : 'and'} ${authors[1].family}`;
   return `${authors[0].family} et al.`;
 }
@@ -198,11 +222,11 @@ export function compileManuscript(body, papers, styleId = 'apa') {
     if (paper) cited.push({ key: citationKey(paper), suffix: key.slice(-8), paper, record: citationRecord(paper) });
     else unresolved.push(key);
   }
-  const numeric = style.id === 'ieee' || style.id === 'vancouver';
+  const numeric = NUMERIC.has(style.id);
   const sortKey = item => `${item.record.authors.map(person => `${person.family} ${initials(person.given)}`).join(' ') || item.record.title} ${item.record.year}`;
   const ordered = numeric ? cited : [...cited].sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || a.record.title.localeCompare(b.record.title));
   ordered.forEach((item, index) => { item.number = index + 1; item.name = inTextName(item.record, style.id); item.letter = ''; });
-  if (['apa', 'chicago'].includes(style.id)) {
+  if (['apa', 'chicago', 'harvard'].includes(style.id)) {
     const groups = Map.groupBy ? Map.groupBy(ordered, item => `${item.name}|${item.record.year}`)
       : ordered.reduce((map, item) => map.set(`${item.name}|${item.record.year}`, [...(map.get(`${item.name}|${item.record.year}`) || []), item]), new Map());
     for (const group of groups.values()) if (group.length > 1) group.forEach((item, index) => { item.letter = (item.record.year ? '' : '-') + String.fromCharCode(97 + index % 26); });
@@ -213,14 +237,15 @@ export function compileManuscript(body, papers, styleId = 'apa') {
     const page = locator.replace(/^(?:pp?\.?)\s*/i, '');
     if (style.id === 'mla') return [item.name + (sameName(item) && item.record.authors.length ? `, "${shortTitle(item.record.title)}"` : ''), page].filter(Boolean).join(' ');
     const year = (item.record.year || 'n.d.') + item.letter;
-    const where = style.id === 'apa' && /^\d/.test(locator) ? `${/[-–,]/.test(locator) ? 'pp.' : 'p.'} ${locator}` : style.id === 'chicago' ? page : locator;
-    return `${item.name}${style.id === 'apa' ? ',' : ''} ${year}${where ? `, ${where}` : ''}`;
+    const where = ['apa', 'harvard'].includes(style.id) && /^\d/.test(locator) ? `${/[-–,]/.test(locator) ? 'pp.' : 'p.'} ${locator}` : style.id === 'chicago' ? page : locator;
+    return `${item.name}${['apa', 'harvard'].includes(style.id) ? ',' : ''} ${year}${where ? `, ${where}` : ''}`;
   };
   const textOut = source.replace(CITATION, (whole, content) => {
     const group = parseGroup(content);
     if (!group || group.some(part => !find(part))) return whole;
     const items = group.map(part => ({ item: find(part), locator: part.locator }));
     if (style.id === 'ieee') return items.map(({ item, locator }) => `[${item.number}${locator ? `, ${/^\d/.test(locator) ? 'p. ' : ''}${locator}` : ''}]`).join(', ');
+    if (style.id === 'ama' || style.id === 'nature') return `^${items.map(({ item, locator }) => `${item.number}${locator ? `(${/^\d/.test(locator) ? 'p' : ''}${locator.replace(/\s+/g, '')})` : ''}`).join(',')}^`;
     if (style.id === 'vancouver') return `(${items.map(({ item, locator }) => `${item.number}${locator ? ` ${/^\d/.test(locator) ? 'p. ' : ''}${locator}` : ''}`).join(',')})`;
     return `(${items.map(({ item, locator }) => label(item, locator)).join('; ')})`;
   });

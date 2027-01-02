@@ -2,6 +2,7 @@ import { inspectVercelSupabaseEnvironment } from './server/vercel-supabase-envir
 import react from '@vitejs/plugin-react'
 import { localApiPlugin } from './scripts/dev/local-api.mjs'
 import { publicDiscoveryPlugin } from './scripts/public-discovery-assets.mjs'
+import { ocrAssetsPlugin } from './scripts/ocr-assets.mjs'
 import { defineConfig, loadEnv } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 import { readFile } from 'node:fs/promises'
@@ -58,6 +59,7 @@ export default defineConfig(({ mode, command }) => {
     },
     plugins: [
       react(),
+      ocrAssetsPlugin(),
       {
         name: 'eylo-roadmap-snapshot',
         resolveId(id) {

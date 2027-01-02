@@ -266,6 +266,7 @@ function OwnedEyloFiles({ ownerId }) {
               <button type="button" onClick={() => void updateFile(file, { description: descriptionDrafts[file.id] ?? file.description ?? '' })} disabled={loading || Boolean(busyId)} className="min-h-10 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50">Save details</button>
             </div>
             {file.project_id && <Link to={`/projects/${file.project_id}`} className="mt-2 inline-flex min-h-9 items-center text-xs font-medium text-primary hover:underline">Open linked project</Link>}
+            {file.mime_type === 'application/pdf' && <Link to={`/pdf?file=${encodeURIComponent(file.id)}`} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">Read and ask questions</Link>}
             {['text/markdown', 'text/plain'].includes(file.mime_type) && <Link to={`/documents/${file.id}`} className="mt-2 inline-flex min-h-9 items-center text-xs font-medium text-primary hover:underline">Open in Document Editor</Link>}
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">

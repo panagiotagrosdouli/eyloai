@@ -32,6 +32,8 @@ const PageNotFound = lazy(() => import('./lib/PageNotFound'));
 const Home = lazy(() => import('@/pages/Home'));
 const Library = lazy(() => import('@/pages/Library'));
 const EyloFiles = lazy(() => import('@/pages/EyloFiles'));
+const SharedDocuments = lazy(() => import('@/pages/SharedDocuments'));
+const PdfReader = lazy(() => import('@/pages/PdfReader'));
 const DocumentEditor = lazy(() => import('@/pages/DocumentEditor'));
 const Notes = lazy(() => import('@/pages/Notes'));
 const TimeTracker = lazy(() => import('@/pages/TimeTracker'));
@@ -167,6 +169,9 @@ const AuthenticatedApp = () => {
           <Route path="/workspace/literature-search" element={<Home searchOnly />} />
           <Route path="/library" element={<Library />} />
           <Route path="/files" element={<EyloFiles />} />
+          <Route path="/shared" element={<SharedDocuments />} />
+          <Route path="/shared/:id" element={<SharedDocuments />} />
+          <Route path="/pdf" element={<PdfReader />} />
           <Route path="/documents/new" element={<DocumentEditor />} />
           <Route path="/documents/:id" element={<DocumentEditor />} />
           <Route path="/notes" element={<Notes />} />

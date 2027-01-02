@@ -1,15 +1,16 @@
 import { AlignmentType, BorderStyle, Document, ExternalHyperlink, Footer, HeadingLevel, LevelFormat, Packer, PageNumber, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 
+import { INLINE, cleanText as clean, manuscriptBlocks } from './manuscript-blocks.mjs';
+
 const FONT = 'Times New Roman';
 const HEADINGS = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
-const clean = value => String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '');
-const INLINE = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+)/g;
 
 function runs(value, base = {}) {
   return clean(value).split(INLINE).filter(Boolean).map(part => {
     if (/^\*\*[^*]+\*\*$/.test(part)) return new TextRun({ ...base, text: part.slice(2, -2), bold: true });
     if (/^\*[^*]+\*$/.test(part)) return new TextRun({ ...base, text: part.slice(1, -1), italics: true });
     if (/^`[^`]+`$/.test(part)) return new TextRun({ ...base, text: part.slice(1, -1), font: 'Courier New' });
+    if (/^\^[^^]+\^$/.test(part)) return new TextRun({ ...base, text: part.slice(1, -1), superScript: true });
     const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
     const bare = !link && /^https?:\/\//.test(part) ? part.replace(/[.,;:)]+$/, '') : '';
     if (link || bare) {
@@ -21,10 +22,7 @@ function runs(value, base = {}) {
   }).flat();
 }
 
-const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
-
-function table(lines) {
-  const rows = [cells(lines[0]), ...lines.slice(2).map(cells)];
+function table(rows) {
   const width = Math.max(...rows.map(row => row.length));
   const rule = { style: BorderStyle.SINGLE, size: 4, color: '808080' };
   return new Table({
@@ -40,49 +38,18 @@ function table(lines) {
   });
 }
 
-function blocks(markdown) {
-  const output = [], lines = clean(markdown).split(/\r?\n/);
-  let paragraph = [], titled = false, listInstance = 0, inNumbered = false;
-  const flush = () => {
-    if (paragraph.length) output.push(new Paragraph({ children: runs(paragraph.join(' ')), spacing: { after: 160, line: 360 } }));
-    paragraph = [];
-  };
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    const heading = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
-    const bullet = line.match(/^\s*[-*+]\s+(.+)$/), numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
-    if (!numbered && line.trim()) inNumbered = false;
-    if (/^```/.test(line)) {
-      flush();
-      for (index += 1; index < lines.length && !/^```/.test(lines[index]); index += 1) {
-        output.push(new Paragraph({ children: [new TextRun({ text: lines[index], font: 'Courier New', size: 20 })] }));
-      }
-    } else if (!line.trim()) flush();
-    else if (heading) {
-      flush();
-      const title = heading[1].length === 1 && !titled;
-      titled ||= title;
-      output.push(new Paragraph({ children: runs(heading[2]), ...(title
-        ? { heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER }
-        : { heading: HEADINGS[Math.max(0, heading[1].length - 2)], keepNext: true }) }));
-    } else if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[index + 1] || '')) {
-      flush();
-      const rows = [];
-      while (index < lines.length && /^\s*\|.*\|\s*$/.test(lines[index])) rows.push(lines[index++]);
-      index -= 1;
-      output.push(table(rows), new Paragraph({ text: '' }));
-    } else if (/^\s*(?:-{3,}|\*{3,})\s*$/.test(line)) flush();
-    else if (bullet) { flush(); output.push(new Paragraph({ children: runs(bullet[1]), bullet: { level: 0 }, spacing: { after: 80, line: 320 } })); }
-    else if (numbered) {
-      flush();
-      if (!inNumbered) { listInstance += 1; inNumbered = true; }
-      output.push(new Paragraph({ children: runs(numbered[1]), numbering: { reference: 'ordered', level: 0, instance: listInstance }, spacing: { after: 80, line: 320 } }));
-    } else if (/^>\s?/.test(line)) { flush(); output.push(new Paragraph({ children: runs(line.replace(/^>\s?/, '')), indent: { left: 720, right: 720 }, spacing: { after: 160, line: 320 } })); }
-    else paragraph.push(line.trim());
+const blocks = markdown => manuscriptBlocks(markdown).flatMap(block => {
+  switch (block.type) {
+    case 'title': return [new Paragraph({ children: runs(block.text), heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER })];
+    case 'heading': return [new Paragraph({ children: runs(block.text), heading: HEADINGS[block.level - 1], keepNext: true })];
+    case 'bullets': return block.items.map(item => new Paragraph({ children: runs(item), bullet: { level: 0 }, spacing: { after: 80, line: 320 } }));
+    case 'numbers': return block.items.map(item => new Paragraph({ children: runs(item), numbering: { reference: 'ordered', level: 0, instance: block.instance }, spacing: { after: 80, line: 320 } }));
+    case 'quote': return [new Paragraph({ children: runs(block.text), indent: { left: 720, right: 720 }, spacing: { after: 160, line: 320 } })];
+    case 'code': return block.lines.map(line => new Paragraph({ children: [new TextRun({ text: line, font: 'Courier New', size: 20 })] }));
+    case 'table': return [table(block.rows), new Paragraph({ text: '' })];
+    default: return [new Paragraph({ children: runs(block.text), spacing: { after: 160, line: 360 } })];
   }
-  flush();
-  return output;
-}
+});
 
 /** Word file for a compiled manuscript: headings, citations and a hanging-indent reference list. */
 export async function createManuscriptDocx(compiled) {

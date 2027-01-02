@@ -23,6 +23,7 @@ const COMMANDS = [
   { group: 'Navigate', label: 'Meetings', path: '/meetings', icon: Video, keywords: 'notes decisions' },
   { group: 'Navigate', label: 'Search history', path: '/history', icon: History, keywords: 'previous searches' },
   { group: 'Navigate', label: 'Settings', path: '/settings', icon: Settings, keywords: 'preferences' },
+  { group: 'Actions', label: 'Ask your PDFs', path: '/pdf', icon: Plus, keywords: 'pdf read chat ocr scan extract compare ανάγνωση σάρωση' },
   { group: 'Actions', label: 'Write a paper', path: '/documents/new?template=paper', icon: Plus, keywords: 'manuscript cite references bibliography word άρθρο παραπομπές' },
   { group: 'Actions', label: 'New document', path: '/documents/new', icon: Plus, keywords: 'create write draft' },
   { group: 'Actions', label: 'New note', path: '/notes?new=1', icon: Plus, keywords: 'create notes' },

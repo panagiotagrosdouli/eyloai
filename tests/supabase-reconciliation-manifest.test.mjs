@@ -12,8 +12,8 @@ test('read-only Supabase reconciliation snapshot matches local migration count a
   const result = verifySupabaseReconciliationManifest(manifest, root);
   assert.equal(result.valid, true, result.errors.join(', '));
   assert.equal(manifest.local_migration_files, 33);
-  assert.equal(result.local_migration_files, 57);
-  assert.equal(result.later_local_migrations, 16);
+  assert.equal(result.local_migration_files, 58);
+  assert.equal(result.later_local_migrations, 17);
   assert.equal(result.pending_local_migrations, 8);
   assert.equal(result.prior_fingerprints_checked, 19);
   assert.equal(result.exact_sql_matches, 18);
@@ -93,5 +93,5 @@ test('historical pending inventory is order-independent without rewriting counts
   const result = verifySupabaseReconciliationManifest(shuffled, root);
   assert.equal(result.valid, true);
   assert.equal(result.pending_local_migrations, 8);
-  assert.equal(result.later_local_migrations, 16);
+  assert.equal(result.later_local_migrations, 17);
 });
