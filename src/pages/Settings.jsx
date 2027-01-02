@@ -37,7 +37,7 @@ const THEMES = [
 
 const ACCENT_COLORS = [
   { id: 'blue', label: 'Blue', class: 'bg-blue-500' },
-  { id: 'purple', label: 'Purple', class: 'bg-sky-500' },
+  { id: 'purple', label: 'Purple', class: 'bg-violet-500' },
   { id: 'teal', label: 'Teal', class: 'bg-teal-500' },
   { id: 'green', label: 'Green', class: 'bg-green-500' },
   { id: 'orange', label: 'Orange', class: 'bg-orange-500' },
@@ -53,7 +53,7 @@ const VOICE_STYLES = [
 
 const ACCESSIBILITY_MODES = [
   { id: 'comfort', label: 'Comfort Mode', desc: 'Reduced contrast, softer colors' },
-  { id: 'focus', label: 'Focus Mode', desc: 'Hide non-essential UI elements' },
+  { id: 'focus', label: 'Focus Mode', desc: 'Hide alerts, history and suggestions' },
   { id: 'high_contrast', label: 'High Contrast', desc: 'Maximum readability' },
   { id: 'large_text', label: 'Large Text', desc: 'Increase font sizes' },
   { id: 'reading', label: 'Reading Mode', desc: 'Optimized for long reading sessions' },
@@ -399,7 +399,7 @@ function OwnedSettings({ ownerId }) {
                 {ACCENT_COLORS.map(c => (
                   <button type="button" key={c.id} aria-pressed={prefs.accent === c.id} onClick={() => savePrefs({ accent: c.id })}
                     className={`flex flex-col items-center gap-1.5 transition-all`}>
-                    <div className={`w-9 h-9 rounded-xl ${c.class} ${prefs.accent === c.id ? 'ring-2 ring-offset-2 ring-offset-background ring-white/40 scale-110' : 'opacity-60 hover:opacity-100'} transition-all`} />
+                    <div className={`w-9 h-9 rounded-xl ${c.class} ${prefs.accent === c.id ? 'ring-2 ring-offset-2 ring-offset-background ring-foreground' : ''} transition-all`} />
                     <span className="text-[10px] text-muted-foreground">{c.label}</span>
                   </button>
                 ))}
@@ -469,7 +469,7 @@ function OwnedSettings({ ownerId }) {
               ))}
             </div>
             <p className="text-[11px] text-muted-foreground mt-4 flex items-center gap-1.5">
-              <Mic size={11} aria-hidden="true" /> Hold the mic button in any EYRA input to speak. Voice is processed locally.
+              <Mic size={11} aria-hidden="true" /> Press the microphone to speak. Your browser turns speech into text and may use its own online service. EYLO does not store the audio.
             </p>
           </div>
         );
@@ -515,6 +515,7 @@ function OwnedSettings({ ownerId }) {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Browser Notifications"
                   aria-checked={prefs.notifications_browser}
                   onClick={enableBrowserNotifications}
                   className={`w-10 h-6 rounded-full transition-all flex-shrink-0 ${prefs.notifications_browser ? 'bg-primary' : 'bg-border'}`}

@@ -21,14 +21,7 @@ const EVENT = 'eylo:preferences';
 /** @type {Record<string, string>} */
 export const LANGUAGE_LOCALES = Object.fromEntries(WORLD_LANGUAGES.map(({ code, locale }) => [code, locale]));
 
-const ACCENTS = {
-  blue: ['205 67% 34%', '205 58% 42%'],
-  purple: ['264 83% 63%', '271 81% 56%'],
-  teal: ['173 80% 40%', '174 72% 45%'],
-  green: ['142 71% 45%', '142 69% 50%'],
-  orange: ['25 95% 53%', '20 90% 48%'],
-  red: ['0 84% 60%', '0 72% 51%'],
-};
+const ACCENTS = ['blue', 'purple', 'teal', 'green', 'orange', 'red'];
 
 function normalize(raw = {}) {
   const accessibility = Array.isArray(raw.accessibility)
@@ -72,22 +65,14 @@ export function applyPreferences(preferences = loadPreferences()) {
   const prefs = normalize(preferences);
   const root = document.documentElement;
   const locale = getPreferenceLocale(prefs);
-  const [primary, accent] = ACCENTS[prefs.accent] || ACCENTS.blue;
 
   applyTheme(prefs.theme);
   root.lang = locale.split('-')[0];
   root.dir = languageDirection(prefs.language);
-  // The default EYLO identity is supplied by light/dark CSS tokens so contrast
-  // remains correct in both themes. An explicit personal accent is optional.
-  if (prefs.accent === 'blue') {
-    root.style.removeProperty('--primary');
-    root.style.removeProperty('--ring');
-    root.style.removeProperty('--accent-brand');
-  } else {
-    root.style.setProperty('--primary', primary);
-    root.style.setProperty('--ring', primary);
-    root.style.setProperty('--accent-brand', accent);
-  }
+  // Blue is the EYLO default. Another colour is a set of tokens in
+  // personal-preferences.css, with its own readable tone for light and dark pages.
+  if (prefs.accent !== 'blue' && ACCENTS.includes(prefs.accent)) root.dataset.accent = prefs.accent;
+  else delete root.dataset.accent;
 
   ['comfort', 'focus', 'high_contrast', 'large_text', 'reading'].forEach((mode) => {
     root.classList.toggle(`a11y-${mode.replace('_', '-')}`, prefs.accessibility.includes(mode));

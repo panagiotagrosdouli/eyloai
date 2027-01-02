@@ -1,0 +1,24 @@
+/* What a person chose in Settings. These rules come last and win over the page
+   tokens on purpose: a saved choice that changes nothing is a broken promise. */
+:root.light[data-accent='purple'], :root.light[data-accent='purple'] :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --primary: 262 60% 47% !important; --ring: 262 60% 47% !important; --accent-brand: 262 60% 47% !important; --primary-foreground: 0 0% 100% !important; }
+:root.light[data-accent='teal'], :root.light[data-accent='teal'] :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --primary: 180 85% 24% !important; --ring: 180 85% 24% !important; --accent-brand: 180 85% 24% !important; --primary-foreground: 0 0% 100% !important; }
+:root.light[data-accent='green'], :root.light[data-accent='green'] :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --primary: 150 75% 25% !important; --ring: 150 75% 25% !important; --accent-brand: 150 75% 25% !important; --primary-foreground: 0 0% 100% !important; }
+:root.light[data-accent='orange'], :root.light[data-accent='orange'] :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --primary: 20 88% 36% !important; --ring: 20 88% 36% !important; --accent-brand: 20 88% 36% !important; --primary-foreground: 0 0% 100% !important; }
+:root.light[data-accent='red'], :root.light[data-accent='red'] :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --primary: 0 70% 42% !important; --ring: 0 70% 42% !important; --accent-brand: 0 70% 42% !important; --primary-foreground: 0 0% 100% !important; }
+:root.dark[data-accent='purple'], :root.dark[data-accent='purple'] :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --primary: 262 90% 80% !important; --ring: 262 90% 80% !important; --accent-brand: 262 90% 80% !important; --primary-foreground: 214 55% 9% !important; }
+:root.dark[data-accent='teal'], :root.dark[data-accent='teal'] :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --primary: 174 60% 58% !important; --ring: 174 60% 58% !important; --accent-brand: 174 60% 58% !important; --primary-foreground: 214 55% 9% !important; }
+:root.dark[data-accent='green'], :root.dark[data-accent='green'] :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --primary: 145 55% 60% !important; --ring: 145 55% 60% !important; --accent-brand: 145 55% 60% !important; --primary-foreground: 214 55% 9% !important; }
+:root.dark[data-accent='orange'], :root.dark[data-accent='orange'] :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --primary: 27 92% 67% !important; --ring: 27 92% 67% !important; --accent-brand: 27 92% 67% !important; --primary-foreground: 214 55% 9% !important; }
+:root.dark[data-accent='red'], :root.dark[data-accent='red'] :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --primary: 0 90% 76% !important; --ring: 0 90% 76% !important; --accent-brand: 0 90% 76% !important; --primary-foreground: 214 55% 9% !important; }
+
+/* Comfort: softer paper and ink, still at least 7:1 for text. High contrast wins when both are on. */
+:root.light.a11y-comfort:not(.a11y-high-contrast), :root.light.a11y-comfort:not(.a11y-high-contrast) :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --background: 42 30% 94% !important; --card: 42 35% 97% !important; --popover: 42 35% 97% !important; --secondary: 42 22% 89% !important; --muted: 42 22% 89% !important; --foreground: 213 25% 24% !important; --card-foreground: 213 25% 24% !important; --muted-foreground: 213 14% 36% !important; --border: 40 16% 82% !important; }
+:root.dark.a11y-comfort:not(.a11y-high-contrast), :root.dark.a11y-comfort:not(.a11y-high-contrast) :is(.eylo-app-canvas, .calm-home, .premium-main > *) { --background: 214 16% 14% !important; --card: 214 15% 17% !important; --popover: 214 15% 17% !important; --secondary: 214 13% 23% !important; --muted: 214 13% 23% !important; --foreground: 40 12% 84% !important; --card-foreground: 40 12% 84% !important; --muted-foreground: 40 7% 69% !important; --border: 214 12% 28% !important; }
+
+/* Focus: only the work in front of you. Navigation and search stay. */
+.a11y-focus :is([data-nonessential], .thread-bar, .home-continue, .home-eyra) { display: none !important; }
+
+/* Reading: room between lines, and lines short enough to follow. */
+.a11y-reading .premium-main :is(p, li, blockquote, dd) { line-height: 1.85 !important; }
+.a11y-reading .premium-main :is(p, blockquote, dd) { max-width: 68ch; }
+.a11y-reading .premium-main :is(p, li, dd):is(.text-xs, [class*='text-[1']) { font-size: .9375rem !important; }
