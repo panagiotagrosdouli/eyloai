@@ -8,7 +8,6 @@ import ThemeToggle from '@/components/marketing/ThemeToggle';
 import '@/pages/landing.css';
 import '@/components/layout/premium-public-surfaces.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { writeGuestHandoff } from '@/lib/guest-handoff.mjs';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { discoveryBrowserScope, readDiscoveryBrowserList, writeDiscoveryBrowserList } from '@/lib/discovery-browser-storage.mjs';
@@ -124,10 +123,6 @@ function PublicDiscoveryContent() {
   const searchHistory = historyState.scopeKey === scopeKey ? historyState.values : [];
   const savedIds = useMemo(() => new Set(savedPapers.map(paper => paper.url || paper.id || paper.title)), [savedPapers]);
 
-  // Picked papers follow the visitor through sign-up, and only if they ask.
-  const guestPicks = scope?.namespace === 'guest' ? savedPapers.length : 0;
-  const keepGuestPicks = () => { if (guestPicks) writeGuestHandoff(window.localStorage, { query: initialQuery || searchHistory[0]?.query, papers: savedPapers }); };
-
   const toggleSavedPaper = paper => {
     if (!scope) return;
     const identity = paper.url || paper.id || paper.title;
@@ -135,7 +130,7 @@ function PublicDiscoveryContent() {
     const previous = readDiscoveryBrowserList(scope, 'saved', browserStores());
     const exists = previous.some(item => (item.url || item.id || item.title) === identity);
     const next = exists ? previous.filter(item => (item.url || item.id || item.title) !== identity)
-      : [{ id: paper.id, doi: paper.doi, url: paper.url, title: paper.title, authors: paper.authors, year: paper.year, source: paper.source, source_index: paper.source_index, type: paper.type, summary: paper.summary, cited_by_count: paper.cited_by_count, open_access: paper.open_access, is_retracted: paper.is_retracted === true, publication_status: paper.publication_status, year_conflict: paper.year_conflict === true, publication_date_conflict: paper.publication_date_conflict === true }, ...previous].slice(0, 100);
+      : [{ id: paper.id, url: paper.url, title: paper.title, authors: paper.authors, year: paper.year, source: paper.source, source_index: paper.source_index, type: paper.type, summary: paper.summary, cited_by_count: paper.cited_by_count, open_access: paper.open_access, is_retracted: paper.is_retracted === true, publication_status: paper.publication_status, year_conflict: paper.year_conflict === true, publication_date_conflict: paper.publication_date_conflict === true }, ...previous].slice(0, 100);
     if (writeDiscoveryBrowserList(scope, 'saved', next, browserStores())) {
       setSavedState({ scopeKey, values: next });
     }
@@ -412,7 +407,7 @@ function PublicDiscoveryContent() {
         <div id="main-content" tabIndex={-1} className="scroll-mt-24">
         {libraryOwnerId && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--company-border)] p-3 text-sm"><span>Save evidence to your account Library, then link it to a project.</span><Link to="/library" className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline underline-offset-4">Open Library <ArrowRight size={14} aria-hidden="true" /></Link></div>}
         {activePanel === 'saved' && <section aria-label="Saved papers" className="mx-auto max-w-5xl pb-12">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">Your browser library</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Saved papers</h1><p className="mt-2 text-sm text-[var(--company-muted)]">{authStatus === 'authenticated' ? 'Older browser bookmarks for this account are separate from your Library. New research results can be saved directly to your Library.' : 'Guest saves last for this browser tab only. If you create an account with them, this browser keeps them for one day so you can save them.'}</p></div>{savedPapers.length > 0 && <button type="button" onClick={() => { if (!scope) return; if (writeDiscoveryBrowserList(scope, 'saved', [], browserStores())) setSavedState({ scopeKey, values: [] }); }} className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] px-3 py-2 text-xs font-medium"><Trash2 size={14}/> Clear saved</button>}</div>
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">Your browser library</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Saved papers</h1><p className="mt-2 text-sm text-[var(--company-muted)]">{authStatus === 'authenticated' ? 'Older browser bookmarks for this account are separate from your Library. New research results can be saved directly to your Library.' : 'Guest saves last for this browser tab only. Sign in for a separate account library.'}</p></div>{savedPapers.length > 0 && <button type="button" onClick={() => { if (!scope) return; if (writeDiscoveryBrowserList(scope, 'saved', [], browserStores())) setSavedState({ scopeKey, values: [] }); }} className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] px-3 py-2 text-xs font-medium"><Trash2 size={14}/> Clear saved</button>}</div>
           {savedPapers.length ? <div className="grid gap-4 lg:grid-cols-2">{savedPapers.map(paper => <PaperCard key={paper.url || paper.id || paper.title} paper={paper} saved onToggleSave={scope ? toggleSavedPaper : undefined}/>)}</div> : <EmptyState>{libraryOwnerId ? 'No browser bookmarks. Open your Library to see account-saved evidence.' : 'Bookmark a paper from your research results to see it here.'}</EmptyState>}
         </section>}
         {activePanel === 'history' && <section aria-label="Search history" className="mx-auto max-w-5xl pb-12">
@@ -589,13 +584,6 @@ function PublicDiscoveryContent() {
         </div>
         </div>
       </div>
-      {guestPicks > 0 && <aside aria-label="Papers you picked" className="sticky bottom-0 z-40 border-t border-[var(--company-border)] bg-[var(--company-surface)] px-4 py-3 shadow-lg">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <p role="status" className="flex-1 text-sm font-semibold">{guestPicks === 1 ? '1 paper picked' : `${guestPicks} papers picked`}</p>
-            <Link to="/login?from=%2Fhome" onClick={keepGuestPicks} className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">I have an account</Link>
-            <Link to="/register?from=%2Fhome" onClick={keepGuestPicks} className="company-primary inline-flex min-h-11 w-full items-center justify-center rounded-xl px-5 text-sm font-semibold text-white sm:w-auto">Keep them with a free account</Link>
-        </div>
-      </aside>}
     </main>
   );
 }
@@ -604,6 +592,6 @@ function PublicDiscoveryContent() {
 // known, the same shareable URL becomes the user's unified private search.
 export default function PublicDiscovery() {
   const { status } = useAuth();
-  if (status === 'authenticated') return <UniversalSearch />;
+  if (status === 'authenticated') return <><UniversalSearch /><PublicDiscoveryContent /></>;
   return <PublicDiscoveryContent />;
 }
