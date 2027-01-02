@@ -149,8 +149,8 @@ SAVED OPPORTUNITY METADATA (not independently verified):
 Title: ${opportunity.title}
 Agency: ${opportunity.agency || 'Not recorded'}
 Type: ${opportunity.type || 'grant'}
-Description: ${opportunity.description || 'Not recorded'}
-Eligibility text: ${opportunity.eligibility || 'Not recorded'}
+Description: ${String(opportunity.description || 'Not recorded').slice(0, 9000)}
+Eligibility text: ${String(opportunity.eligibility || 'Not recorded').slice(0, 3000)}
 Deadline: ${opportunity.deadline || 'Not recorded'}
 Amount: ${opportunity.amount || 'Not recorded'}
 Official URL: ${opportunity.source_url || 'Not recorded'}
@@ -329,7 +329,7 @@ Rules:
             <div className="flex flex-wrap justify-end gap-2 md:col-start-2"><button onClick={saveTracker} disabled={busy || !pairReady} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-xs font-semibold disabled:opacity-40"><Save size={13} />{saving ? 'Saving…' : 'Save tracker'}</button><button onClick={generate} disabled={busy || !pairReady} className="inline-flex items-center gap-2 rounded-xl eyra-gradient px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{generating ? <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Sparkles size={13} />}{generating ? 'Drafting…' : 'Generate working draft'}</button></div>
           </section>
 
-          {error && <div role="alert" className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">{error}</div>}
+          {error && <div role="alert" className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
 
           {applicationLoading && <p role="status" className="mt-5 text-xs text-muted-foreground">Loading the draft for this project and opportunity…</p>}
           {draft && pairReady && (
@@ -343,7 +343,7 @@ Rules:
               <article className="rounded-2xl border border-border bg-card p-5"><h3 className="font-semibold">Objectives</h3><ul className="mt-3 space-y-2">{(draft.objectives || []).map((item, index) => <li key={index} className="flex gap-2 text-sm text-muted-foreground"><CheckCircle2 size={13} className="mt-1 shrink-0 text-primary" />{item}</li>)}</ul></article>
               <div className="grid gap-4 lg:grid-cols-2">{(draft.work_packages || []).map((item, index) => <article key={index} className="rounded-2xl border border-border bg-card p-5"><h3 className="font-semibold">{item.title}</h3><p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Activities</p><ul className="mt-2 space-y-1 text-xs text-muted-foreground">{item.activities.map((activity, i) => <li key={i}>• {activity}</li>)}</ul><p className="mt-4 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Deliverables</p><ul className="mt-2 space-y-1 text-xs text-muted-foreground">{item.deliverables.map((deliverable, i) => <li key={i}>• {deliverable}</li>)}</ul></article>)}</div>
               <article className="rounded-2xl border border-border bg-card p-5"><h3 className="font-semibold">Impact and evaluation</h3><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{draft.impact_and_evaluation}</p><h3 className="mt-5 font-semibold">Budget assumptions</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">{(draft.budget_assumptions || []).map((item, index) => <li key={index}>{item}</li>)}</ul><h3 className="mt-5 font-semibold">Next actions</h3><ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">{(draft.next_actions || []).map((item, index) => <li key={index}>{item}</li>)}</ol></article>
-              <article className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5"><h3 className="font-semibold text-amber-200">Missing information before submission</h3><ul className="mt-3 space-y-2 text-sm text-amber-100/80">{(draft.missing_information || []).map((item, index) => <li key={index}>• {item}</li>)}</ul></article>
+              <article className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5"><h3 className="font-semibold text-amber-800 dark:text-amber-200">Missing information before submission</h3><ul className="mt-3 space-y-2 text-sm text-amber-800 dark:text-amber-100/80">{(draft.missing_information || []).map((item, index) => <li key={index}>• {item}</li>)}</ul></article>
             </section>
           )}
         </>

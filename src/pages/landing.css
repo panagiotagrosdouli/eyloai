@@ -385,5 +385,5 @@
   }
 }
 
-/* Public headers are navy in both themes, so they carry the light wordmark. */
+/* The public header is navy in both themes, so it carries the light wordmark. */
 .eylo-company > header .company-brand { content: url("../../public/brand/eylo-dark.svg"); }

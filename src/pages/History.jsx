@@ -173,7 +173,7 @@ function OwnedHistory({ ownerId }) {
         })}
       </div>
 
-      {loadNotice && <div role="status" className="mb-5 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs text-amber-100">{loadNotice}</div>}
+      {loadNotice && <div role="status" className="mb-5 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs text-amber-800 dark:text-amber-100">{loadNotice}</div>}
 
       {/* Tabs */}
       <div className="flex items-center gap-1 border-b border-border/60 mb-6 overflow-x-auto">

@@ -83,7 +83,7 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
 
       <p className="-mt-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs leading-5 text-muted-foreground">Saving creates a personal plan in your EYLO workspace. It does not send invitations or confirm participant availability.</p>
 
-      {error && <div role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-red-200">{error}</div>}
+      {error && <div role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-red-700 dark:text-red-200">{error}</div>}
 
       {/* Title */}
       <div>

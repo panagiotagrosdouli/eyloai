@@ -1,3 +1,4 @@
+import { projectSearchTerms } from '@/lib/home/day-board.mjs';
 import { EyraOrb } from '@/components/brand/BrandLogo';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -48,8 +49,8 @@ export default function EyraDigitalTwin({ project }) {
     setError('');
     const key = cacheKey || `eyra_twin_v2_${project.id}_${new Date().toDateString()}`;
     try {
-      // Use real search query from project title + goal.
-      const searchQuery = `${project.title} ${(project.goal || '').slice(0, 80)}`.trim();
+      // Topic words only: a cut-off goal sentence matches nothing in an index.
+      const searchQuery = projectSearchTerms(project) || String(project.title || '').trim();
 
       // Fetch REAL data from OpenAlex.
       const [papers, researchers] = await Promise.all([
@@ -198,7 +199,7 @@ Do NOT invent papers, researcher names, or statistics not in the data above.`,
           {report && !loading && !report.no_data && (
             <div className="space-y-4">
               {report.ai_error && (
-                <div role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] text-amber-300">
+                <div role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] text-amber-800 dark:text-amber-300">
                   Source records loaded, but EYRA analysis did not complete: {report.ai_error}
                 </div>
               )}

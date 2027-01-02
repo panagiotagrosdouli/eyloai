@@ -80,7 +80,7 @@ export default function ResetPassword() {
         subtitle="Your password has been updated."
         footer={<Link to={loginHref} className="font-medium text-[var(--company-action)] hover:underline">Continue to sign in</Link>}
       >
-        <div role="status" className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.05] p-4 text-sm leading-6 text-emerald-100">
+        <div role="status" className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.05] p-4 text-sm leading-6 text-emerald-800 dark:text-emerald-100">
           You can now return to your saved evidence, projects and EYRA work with the new password.
         </div>
       </AuthLayout>
@@ -90,7 +90,7 @@ export default function ResetPassword() {
   return (
     <AuthLayout icon={Lock} title="Choose a new password" subtitle="Set the password you will use for your EYLO workspace.">
       {formError && (
-        <div role="alert" aria-live="polite" className="mb-4 rounded-lg border border-red-400/15 bg-red-400/[0.06] p-3 text-sm text-red-200">
+        <div role="alert" aria-live="polite" className="mb-4 rounded-lg border border-red-400/15 bg-red-400/[0.06] p-3 text-sm text-red-700 dark:text-red-200">
           {formError}
         </div>
       )}

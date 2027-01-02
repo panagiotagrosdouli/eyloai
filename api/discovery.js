@@ -51,6 +51,9 @@ function connectedWorksUrl({ filter }, limit, page) {
 // One budget including quota, coordination, upstream body and cache work.
 // Leave headroom for the 15s public probe and 20s function limit.
 const DISCOVERY_DEADLINE_MS = 12_000;
+// How long a request may wait for its turn at one index before it is refused.
+const PROVIDER_TURN_WAIT_MS = 6_000;
+const PROVIDER_TURN_POLL_MS = 250;
 
 // Institutional and author metadata change less frequently than paper search results.
 const providerCacheTtl = provider => ['openalex_authors', 'openalex_institutions'].includes(provider) ? 21_600 : 300;
@@ -328,7 +331,7 @@ export default async function handler(request, response) {
     let completedStatus = 503;
     let retryAfterSeconds = 0;
     if (distributed) {
-      reservation = await scholarlyProviderCoordinator.reserve({
+      const reserveTurn = () => scholarlyProviderCoordinator.reserve({
         provider: providerGroup,
         cacheKey: sharedCacheKey,
         minIntervalMs: providerGapMs,
@@ -336,6 +339,15 @@ export default async function handler(request, response) {
         leaseSeconds: 45,
         signal,
       });
+      reservation = await reserveTurn();
+      // Another request holds the slot or the spacing has not passed yet. Both
+      // clear quickly, so wait for a turn. A provider cooldown is never waited out.
+      const turnDeadline = Date.now() + PROVIDER_TURN_WAIT_MS;
+      while (!reservation.allowed && ['rate_limited', 'concurrency_limited'].includes(reservation.status)
+        && Date.now() < turnDeadline) {
+        await abortableDelay(PROVIDER_TURN_POLL_MS, signal);
+        reservation = await reserveTurn();
+      }
       if (!reservation.allowed) {
         if (reservation.status === 'deduplicated') {
           for (let attempt = 0; attempt < 5; attempt++) {
@@ -430,7 +442,7 @@ export default async function handler(request, response) {
         }).catch(() => console.warn('EYLO_SCHOLARLY_PROVIDER_LEASE_RELEASE_FAILED', { provider: providerGroup }));
       }
     }
-    }, { signal, minGapMs: providerGapMs });
+    }, { signal, minGapMs: providerGapMs, maxWaitMs: distributed ? PROVIDER_TURN_WAIT_MS : 0 });
     if (outcome.invalid) {
       response.setHeader('Cache-Control', 'no-store');
       response.setHeader('X-Content-Type-Options', 'nosniff');

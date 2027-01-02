@@ -216,7 +216,7 @@ Return JSON array "tasks":
           ) : !tasks ? (
             <div className="rounded-xl border border-dashed border-border p-4 text-center">
               <p className="text-xs text-muted-foreground">Generate a short task list when you are ready. EYRA will use this project and your saved papers.</p>
-              {error && <p role="alert" className="mt-2 text-xs text-red-300">{error}</p>}
+              {error && <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-300">{error}</p>}
               <button type="button" disabled={loading || !ownerId} onClick={generate} className="mt-3 min-h-10 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">{error ? 'Retry today’s tasks' : 'Generate today’s tasks'}</button>
             </div>
           ) : tasks.map((task, i) => {

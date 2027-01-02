@@ -135,7 +135,7 @@ function StartupWorkspace({ project, editable, owner, onSaved }) {
       </div>
 
       {buildError && (
-        <div role="alert" className="mb-3 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">
+        <div role="alert" className="mb-3 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-300">
           {buildError}
         </div>
       )}

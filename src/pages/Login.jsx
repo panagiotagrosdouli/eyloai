@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LogIn, Mail, Lock, Loader2, ShieldCheck, WandSparkles } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import ResendConfirmation from "@/components/auth/ResendConfirmation";
+import { AppErrorCode } from "@/lib/supabase/errors";
 import { getSafeRedirect } from "@/lib/auth/safeRedirect";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -18,6 +20,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [magicLinkSent, setMagicLinkSent] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState("");
   const submissionInProgress = useRef(false);
 
   const destination = getSafeRedirect(searchParams.get("from"));
@@ -34,12 +37,14 @@ export default function Login() {
     submissionInProgress.current = true;
     setError("");
     setMagicLinkSent(false);
+    setUnconfirmedEmail("");
     setLoading(true);
 
     try {
       const result = await signIn(email, password);
       if (!result.ok) {
         setError(result.error?.message || "Unable to sign in. Please retry.");
+        if (result.error?.code === AppErrorCode.EMAIL_NOT_CONFIRMED) setUnconfirmedEmail(email);
         return;
       }
       navigate(destination, { replace: true });
@@ -106,6 +111,10 @@ export default function Login() {
         <div role="alert" aria-live="polite" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
+      )}
+
+      {unconfirmedEmail && (
+        <div className="mb-4"><ResendConfirmation key={unconfirmedEmail} email={unconfirmedEmail} redirectTo={callbackUrl()} /></div>
       )}
 
       {magicLinkSent && (
