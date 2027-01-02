@@ -54,7 +54,7 @@ export function checkoutReturnNotice(result, billing) {
   if (result !== 'success') return '';
   if (billing?.billing_configured === true && ['pro','founder'].includes(billing.plan)
     && ['active','trialing'].includes(billing.subscription_status)) {
-    return 'Your account currently has confirmed paid-plan access in this test environment. This does not verify a specific Checkout Session.';
+    return 'Your account currently has confirmed paid-plan access. This does not verify a specific Checkout Session.';
   }
   return 'Returned from Checkout. This link is not proof of payment or access. Refresh your billing status to check the server-confirmed plan.';
 }

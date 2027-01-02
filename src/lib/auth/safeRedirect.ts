@@ -37,6 +37,8 @@ const ALLOWED_PREFIXES = [
   '/notes',
   '/files',
   '/documents',
+  '/pdf',
+  '/shared',
   '/life',
   '/study',
   '/learn',

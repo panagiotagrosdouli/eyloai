@@ -1,6 +1,6 @@
 import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
-import { isBillingTestEnabled } from '../server/billing-activation.mjs';
+import { billingMode } from '../server/billing-activation.mjs';
 import crypto from 'node:crypto';
 import { subscriptionControls, requireStripeRedirect } from '../src/lib/billing-contract.mjs';
 
@@ -62,7 +62,7 @@ async function identity(authorization) {
 }
 
 function stripeConfigured() {
-  return isBillingTestEnabled();
+  return Boolean(billingMode());
 }
 
 /**
@@ -129,7 +129,7 @@ export default async function handler(request, response) {
   // server secrets were accidentally configured in production.
   if (request.method === 'POST' && !stripeConfigured()) {
     return response.status(503).json({
-      error: 'Paid checkout is disabled until isolated staging test-mode approval.',
+      error: 'Paid plans are not open yet.',
       code: 'BILLING_TEST_DISABLED',
     });
   }
@@ -153,6 +153,7 @@ export default async function handler(request, response) {
         renewal_at: auth.entitlement.subscription_renewal_at || '',
         limits: PLANS[plan],
         billing_configured: stripeConfigured(),
+        billing_mode: billingMode(),
         ...subscriptionControls(auth.entitlement),
       });
     }

@@ -59,11 +59,13 @@ function OwnedPricing({ ownerId }) {
         <p className="eylo-eyebrow">Plans & access</p>
         <h1 className="eylo-page-heading">Choose the right EYLO plan</h1>
         <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Pick the level that fits your research.</p>
-        {billing && <p className="mt-3 text-xs text-muted-foreground">Current access: <span className="font-semibold uppercase text-primary">{billing.plan}</span> · {billing.billing_configured ? 'billing configured' : 'billing setup pending'}</p>}
+        {billing && <p className="mt-3 text-xs text-muted-foreground">Current access: <span className="font-semibold uppercase text-primary">{billing.plan}</span> · {billing.billing_configured ? billing.billing_mode === 'live' ? 'payments open' : 'test payments' : 'early access'}</p>}
       </header>
 
       <div className="mx-auto mt-7 max-w-3xl rounded-xl border border-border bg-card p-4 text-sm leading-6 text-muted-foreground">
-        Plans are visible now. Checkout is enabled only after the deployment has verified Stripe products, webhook signing and server-side entitlement configuration.
+        {billing?.billing_configured
+          ? billing.billing_mode === 'live' ? 'Payment happens on Stripe’s secure page. You can change or cancel your plan there at any time.' : 'Test mode: no real card is charged.'
+          : 'Paid plans are not open yet. During early access you can use EYLO without paying.'}
       </div>
       {notice && <div role="status" className="mx-auto mt-5 max-w-3xl rounded-xl border border-border bg-secondary/40 p-4 text-sm text-foreground">{notice}</div>}
       {error && <div role="alert" className="mx-auto mt-5 max-w-3xl rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
@@ -98,7 +100,7 @@ function OwnedPricing({ ownerId }) {
                   className="inline-flex w-full items-center justify-center gap-2 min-h-11 rounded-xl eyra-gradient px-3 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {workingPlan === plan.key ? <Loader2 size={13} className="animate-spin motion-reduce:animate-none" /> : <Crown size={13} />}
-                  {billing?.billing_configured ? billing.checkout_blocked ? 'Manage existing subscription' : `Test ${plan.name}` : 'Not available yet'}
+                  {billing?.billing_configured ? billing.checkout_blocked ? 'Manage existing subscription' : `${billing.billing_mode === 'live' ? 'Choose' : 'Test'} ${plan.name}` : 'Not available yet'}
                 </button>
               ) : plan.key === 'institution' ? (
                 <button disabled className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-xs font-semibold text-muted-foreground">Institution setup required <ArrowRight size={12} /></button>

@@ -53,7 +53,8 @@
     "20261208110000_onboarding_goal_owner_binding.sql",
     "20261227190000_research_intelligence_runs.sql",
     "20261229090000_authorization_hardening.sql",
-    "20261230090000_team_creation_visibility.sql"
+    "20261230090000_team_creation_visibility.sql",
+    "20270102120000_shared_documents.sql"
   ],
   "files": [
     {
@@ -397,6 +398,12 @@
       "sha256": "a374e03d4f7c3fa12e6453724fb263a8be8737ac5187ba0ad1a49740ae1e9265",
       "classification": "canonical-local-replay",
       "reason": "Lets the owner read a team row during INSERT ... RETURNING so team creation succeeds. Disposable replay only; no hosted migration authorization."
+    },
+    {
+      "name": "20270102120000_shared_documents.sql",
+      "sha256": "dea5ac7b1379ee083f0cfb63855c464fe03bf7c2e39ad432308f96a40efd1ce9",
+      "classification": "canonical-local-replay",
+      "reason": "Adds shared documents with roles, comments, history and version-checked saves. Disposable replay only; no hosted migration authorization."
     }
   ]
 }

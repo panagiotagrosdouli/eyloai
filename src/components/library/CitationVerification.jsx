@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CircleAlert, Loader2, SearchCheck } from 'lucide-react';
+import { apiUrl } from '@/lib/api-url';
 import { verifyCitation, citationVerificationPresentation, citationLookupTarget } from '@/lib/citation-verification.mjs';
 
 function statusStyle(tone) {
@@ -23,7 +24,7 @@ export default function CitationVerification({ paper }) {
     setLoading(true);
     setError('');
     try {
-      setResult(await verifyCitation(paper));
+      setResult(await verifyCitation(paper, (path, options) => fetch(apiUrl(path), options)));
     } catch (verificationError) {
       setResult(null);
       setError(verificationError?.message || 'Citation verification failed. Please retry.');

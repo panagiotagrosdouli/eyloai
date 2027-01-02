@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isBillingTestEnabled } from '../server/billing-activation.mjs';
+import { billingMode, isBillingTestEnabled } from '../server/billing-activation.mjs';
 import billingHandler from '../api/billing.js';
 
 const STAGING_REF = 'abcdefghijklmnopqrst';
@@ -110,4 +110,20 @@ test('conflicting billing configuration blocks POST before any upstream request'
       else process.env[key] = previous[key];
     }
   }
+});
+
+test('live payments need the owner switch, production identity and live credentials together', () => {
+  const live = {
+    VERCEL_ENV: 'production', EYLO_BILLING_LIVE_ENABLED: '1', VITE_SUPABASE_URL: 'https://kbzjngpzxpniaumlupaa.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'live-public', SUPABASE_SECRET_KEY: 'live-server',
+    STRIPE_SECRET_KEY: 'sk_live_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_fixture', STRIPE_PRO_PRICE_ID: 'price_livepro', STRIPE_FOUNDER_PRICE_ID: 'price_livefounder',
+  };
+  assert.equal(billingMode(live), 'live');
+  assert.equal(isBillingTestEnabled(live), false);
+  for (const key of Object.keys(live)) assert.equal(billingMode({ ...live, [key]: undefined }), '', `missing ${key} must keep payments off`);
+  for (const patch of [
+    { VERCEL_ENV: 'preview' }, { EYLO_ENVIRONMENT: 'staging' }, { STRIPE_SECRET_KEY: 'sk_test_fixture' },
+    { VITE_SUPABASE_URL: `https://${STAGING_REF}.supabase.co` }, { STRIPE_FOUNDER_PRICE_ID: 'price_livepro' }, { EYLO_BILLING_TEST_ENABLED: '1' },
+  ]) assert.equal(billingMode({ ...live, ...patch }), '', JSON.stringify(patch));
+  assert.equal(billingMode(enabledSettings), 'test');
 });

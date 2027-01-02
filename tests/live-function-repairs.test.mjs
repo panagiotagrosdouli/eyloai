@@ -133,3 +133,12 @@ test('a topic finds the institutions of matching authors when no institution car
     assert.deepEqual(await searchOpenAlexAuthors('Climate adaptation', 8, { throwOnError: true, publicationFallback: false }), []);
   } finally { globalThis.fetch = previousFetch; }
 });
+
+test('a ranking that leaves out records is accepted and stays within the answer limit', () => {
+  for (const page of ['Opportunities', 'OpportunityRadar', 'Challenges']) {
+    const source = readFileSync(new URL(`../src/pages/${page}.jsx`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /minItems: verified\.length/, page);
+    assert.match(source, /maxItems: Math\.min\(MAX_RANKED_RECORDS, verified\.length\)/, page);
+    assert.match(source, /\$\{RANKING_LENGTH_RULE\}/, page);
+  }
+});

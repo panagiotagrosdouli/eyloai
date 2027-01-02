@@ -21,7 +21,7 @@ function emptyOrThrow(error, options = {}) {
 function isIndividualResearcherName(value) {
   const name = String(value || '').replace(/\s+/g, ' ').trim();
   if (!name || name.split(' ').length > 7) return false;
-  return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group|services?|partnerships?|platform|alliance|council|agency|ministry|federation|union|group|team|hub|forum|observatory|college|school|hospital|clinic|company|ltd|inc|gmbh|in|and|for|of|the)\b/i.test(name);
+  return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group|services?|partnerships?|platform|alliance|council|agency|ministry|federation|union|group|team|hub|forum|observatory|college|school|hospital|clinic|company|publishers?|publishing|press|ltd|inc|gmbh|in|and|for|of|the)\b/i.test(name);
 }
 
 // Some indexes carry publication dates in the future; a "new" paper must already be out.
@@ -132,6 +132,85 @@ function isScholarlyOpenAlexWork(work) {
   return Boolean(work?.title && String(work.title).trim() && OPENALEX_PUBLICATION_TYPES.has(type) && hasNamedAuthor);
 }
 
+const openAlexPaper = w => ({
+  id: w.id,
+  doi: w.doi ? w.doi.replace('https://doi.org/', '') : '',
+  pmcid: String(w.pmcid || w.ids?.pmcid || w.ids?.pmc || '').match(/PMC\d+/i)?.[0]?.toUpperCase() || '',
+  title: w.title || 'Untitled',
+  authors: (w.authorships || []).slice(0, 4).map(a => a.author?.display_name).filter(Boolean).join(', '),
+  ...(w.authorships?.[0]?.institutions?.[0]?.ror ? { lead_institution: { name: String(w.authorships[0].institutions[0].display_name || '').slice(0, 180), ror: w.authorships[0].institutions[0].ror } } : {}),
+  author_ids: (w.authorships || []).map(a => a.author?.id).filter(Boolean),
+  authorships: (w.authorships || []).slice(0, 50).flatMap(authorship => {
+    const authorId = String(authorship.author?.id || '');
+    if (!/^https:\/\/openalex\.org\/A\d+$/i.test(authorId)) return [];
+    return [{
+      author_id: authorId,
+      author_name: String(authorship.author?.display_name || '').slice(0, 180),
+      institutions: (authorship.institutions || []).slice(0, 3).flatMap(institution => {
+        const id = String(institution.id || '');
+        return /^https:\/\/openalex\.org\/I\d+$/i.test(id)
+          ? [{ id, name: String(institution.display_name || '').slice(0, 180) }]
+          : [];
+      }),
+    }];
+  }),
+  openalex_topics: (w.topics || []).slice(0, 8).flatMap(topic => {
+    const id = String(topic.id || '');
+    return /^https:\/\/openalex\.org\/T\d+$/i.test(id)
+      ? [{ id, name: String(topic.display_name || '').slice(0, 180) }]
+      : [];
+  }),
+  referenced_work_ids: (w.referenced_works || []).slice(0, 50).filter(id => /^https:\/\/openalex\.org\/W\d+$/i.test(String(id))),
+  year: w.publication_year,
+  ...(w.is_retracted === true ? { is_retracted: true, publication_status: 'retracted' } : {}),
+  summary: w.abstract_inverted_index
+    ? reconstructAbstract(w.abstract_inverted_index).slice(0, 12_000)
+    : '',
+  url: w.doi ? `https://doi.org/${w.doi.replace('https://doi.org/', '')}` : w.id,
+  source: w.primary_location?.source?.display_name || 'OpenAlex',
+  cited_by_count: w.cited_by_count || 0,
+  open_access: !!w.open_access?.is_oa,
+  type: w.type,
+  relevance_score: w.relevance_score || 0,
+  _score: scoreWork(w),
+});
+
+const workNumber = value => String(value || '').match(/^(?:https:\/\/openalex\.org\/)?(W\d{1,12})$/i)?.[1]?.toUpperCase() || '';
+
+/**
+ * The papers a work cites, the papers that cite it, or related ones, from OpenAlex.
+ * @param {{doi?: string, id?: string, openalex_id?: string}} paper
+ * @param {string} link
+ * @param {{limit?: number, page?: number, signal?: AbortSignal}} [options]
+ */
+export async function fetchConnectedPapers(paper, link, { limit = 20, page = 1, signal } = {}) {
+  const request = async (work, kind, size, at) => {
+    const params = new URLSearchParams({ provider: 'openalex_works', work, link: kind, limit: String(size), page: String(at) });
+    const response = await fetchWithTimeout(apiUrl(`/api/discovery?${params}`), { signal });
+    if (!response.ok) {
+      const failure = await discoveryGatewayError(response);
+      throw failure.code ? failure : new Error('The citation index is unavailable. Please try again.');
+    }
+    return response.json();
+  };
+  let work = workNumber(paper?.openalex_id) || workNumber(paper?.id);
+  if (!work) {
+    const doi = normalizeDoi(paper?.doi);
+    if (!doi) throw new Error('This record has no DOI or OpenAlex identifier, so its citations cannot be looked up.');
+    work = workNumber((await request(doi, 'self', 1, 1)).results?.[0]?.id);
+    if (!work) throw new Error('OpenAlex has no record for this DOI.');
+  }
+  const data = await request(work, link, limit, page);
+  const records = Array.isArray(data.results) ? data.results : [];
+  const total = Number(data.meta?.count);
+  return {
+    work,
+    papers: records.filter(isScholarlyOpenAlexWork).map(openAlexPaper),
+    total: Number.isInteger(total) ? total : null,
+    hasMore: Number.isInteger(total) ? page * limit < total : records.length === limit,
+  };
+}
+
 export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance', strictOptions = {}) {
   try {
     const sortValue = sort === 'recent' ? 'publication_date:desc' : 'relevance_score:desc';
@@ -141,48 +220,7 @@ export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance',
     const res = await fetchResearchSource('openalex_works', query, limit, sort, directUrl, strictOptions);
     if (!res.ok) throw new Error(`OpenAlex request failed: ${res.status}`);
     const data = await res.json();
-    return (data.results || []).filter(isScholarlyOpenAlexWork).map(w => ({
-      id: w.id,
-      doi: w.doi ? w.doi.replace('https://doi.org/', '') : '',
-      pmcid: String(w.pmcid || w.ids?.pmcid || w.ids?.pmc || '').match(/PMC\d+/i)?.[0]?.toUpperCase() || '',
-      title: w.title || 'Untitled',
-      authors: (w.authorships || []).slice(0, 4).map(a => a.author?.display_name).filter(Boolean).join(', '),
-      ...(w.authorships?.[0]?.institutions?.[0]?.ror ? { lead_institution: { name: String(w.authorships[0].institutions[0].display_name || '').slice(0, 180), ror: w.authorships[0].institutions[0].ror } } : {}),
-      author_ids: (w.authorships || []).map(a => a.author?.id).filter(Boolean),
-      authorships: (w.authorships || []).slice(0, 50).flatMap(authorship => {
-        const authorId = String(authorship.author?.id || '');
-        if (!/^https:\/\/openalex\.org\/A\d+$/i.test(authorId)) return [];
-        return [{
-          author_id: authorId,
-          author_name: String(authorship.author?.display_name || '').slice(0, 180),
-          institutions: (authorship.institutions || []).slice(0, 3).flatMap(institution => {
-            const id = String(institution.id || '');
-            return /^https:\/\/openalex\.org\/I\d+$/i.test(id)
-              ? [{ id, name: String(institution.display_name || '').slice(0, 180) }]
-              : [];
-          }),
-        }];
-      }),
-      openalex_topics: (w.topics || []).slice(0, 8).flatMap(topic => {
-        const id = String(topic.id || '');
-        return /^https:\/\/openalex\.org\/T\d+$/i.test(id)
-          ? [{ id, name: String(topic.display_name || '').slice(0, 180) }]
-          : [];
-      }),
-      referenced_work_ids: (w.referenced_works || []).slice(0, 50).filter(id => /^https:\/\/openalex\.org\/W\d+$/i.test(String(id))),
-      year: w.publication_year,
-      ...(w.is_retracted === true ? { is_retracted: true, publication_status: 'retracted' } : {}),
-      summary: w.abstract_inverted_index
-        ? reconstructAbstract(w.abstract_inverted_index).slice(0, 12_000)
-        : '',
-      url: w.doi ? `https://doi.org/${w.doi.replace('https://doi.org/', '')}` : w.id,
-      source: w.primary_location?.source?.display_name || 'OpenAlex',
-      cited_by_count: w.cited_by_count || 0,
-      open_access: !!w.open_access?.is_oa,
-      type: w.type,
-      relevance_score: w.relevance_score || 0,
-      _score: scoreWork(w),
-    }));
+    return (data.results || []).filter(isScholarlyOpenAlexWork).map(openAlexPaper);
   } catch (error) {
     return emptyOrThrow(error, strictOptions);
   }

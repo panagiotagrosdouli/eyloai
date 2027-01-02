@@ -36,7 +36,7 @@ export const OPTIONAL_WORKSPACE_EXPORT_TABLES = Object.freeze([
   'eylo_directory', 'eylo_teams', 'eylo_team_invites',
   'eylo_team_members', 'eylo_connections', 'eylo_community_posts',
   'eylo_peer_submissions', 'eylo_peer_reviews', 'eylo_feedback',
-  'eylo_api_tokens',
+  'eylo_api_tokens', 'shared_documents', 'shared_document_members', 'shared_document_versions', 'shared_document_comments',
 ]);
 
 function unavailableOptionalCollection(table, error) {
@@ -49,6 +49,7 @@ export const WORKSPACE_EXPORT_TABLES = Object.freeze([
   'eylo_directory', 'eylo_teams', 'eylo_team_invites', 'eylo_team_members',
   'eylo_connections', 'eylo_community_posts', 'eylo_peer_submissions',
   'eylo_peer_reviews', 'eylo_feedback', 'eylo_api_tokens',
+  'shared_documents', 'shared_document_members', 'shared_document_versions', 'shared_document_comments',
 ]);
 
 /** Scope is authored/owned rows only, including the caller's own memberships.

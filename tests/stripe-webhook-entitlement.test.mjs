@@ -14,15 +14,16 @@ const env = {
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture',
 };
 
-async function deliver(subscription) {
+async function deliver(subscription, { extra = {}, livemode = false, code = 200 } = {}) {
   const previous = { ...process.env };
   const realFetch = globalThis.fetch;
-  Object.assign(process.env, env);
+  const settings = { ...env, ...extra };
+  Object.assign(process.env, settings);
   const calls = [];
   globalThis.fetch = async (url, options) => { calls.push(JSON.parse(options.body)); return new Response('{}'); };
   try {
-    assert.equal(isBillingTestEnabled(), true, 'fixture must enable staging test billing');
-    const payload = JSON.stringify({ id: 'evt_1', type: 'customer.subscription.updated', created: 1, livemode: false,
+    if (!Object.keys(extra).length) assert.equal(isBillingTestEnabled(), true, 'fixture must enable staging test billing');
+    const payload = JSON.stringify({ id: 'evt_1', type: 'customer.subscription.updated', created: 1, livemode,
       data: { object: { id: 'sub_1', customer: 'cus_1', status: 'active', ...subscription } } });
     const timestamp = Math.floor(Date.now() / 1000);
     const signature = crypto.createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${payload}`).digest('hex');
@@ -30,11 +31,11 @@ async function deliver(subscription) {
       { method: 'POST', headers: { 'stripe-signature': `t=${timestamp},v1=${signature}` } });
     const response = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
     await handler(request, response);
-    assert.equal(response.code, 200, JSON.stringify(response.body));
+    assert.equal(response.code, code, JSON.stringify(response.body));
     return calls[0];
   } finally {
     globalThis.fetch = realFetch;
-    for (const key of Object.keys(env)) {
+    for (const key of Object.keys(settings)) {
       if (previous[key] === undefined) delete process.env[key]; else process.env[key] = previous[key];
     }
   }
@@ -55,4 +56,13 @@ test('a portal plan change overrides stale Checkout metadata', async () => {
 test('an unrecognized price grants no paid plan', async () => {
   const saved = await deliver({ metadata: { user_id: USER, plan: 'founder' }, ...item('price_other') });
   assert.equal(saved.p_plan, 'free');
+});
+
+test('live billing accepts signed live events and refuses test events', async () => {
+  const extra = { VERCEL_ENV: 'production', EYLO_ENVIRONMENT: 'production', EYLO_BILLING_TEST_ENABLED: '0', EYLO_BILLING_LIVE_ENABLED: '1',
+    STRIPE_SECRET_KEY: 'sk_live_fixture', SUPABASE_URL: 'https://kbzjngpzxpniaumlupaa.supabase.co' };
+  const subscription = { metadata: { user_id: USER }, ...item('price_pro') };
+  assert.equal((await deliver(subscription, { extra, livemode: true })).p_plan, 'pro');
+  assert.equal(await deliver(subscription, { extra, livemode: false, code: 400 }), undefined);
+  assert.equal(await deliver(subscription, { livemode: true, code: 400 }), undefined);
 });

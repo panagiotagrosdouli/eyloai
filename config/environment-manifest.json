@@ -375,6 +375,16 @@
       "description": "Explicit staging test-mode opt-in; live billing remains disabled until release approval."
     },
     {
+      "name": "EYLO_BILLING_LIVE_ENABLED",
+      "class": "Production-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "production"
+      ],
+      "required": false,
+      "description": "Owner opt-in for real payments. Set to 1 only after live Stripe keys, both live prices and the signed webhook are in place."
+    },
+    {
       "name": "EYLO_STAGING_SUPABASE_REF",
       "class": "Staging-only configuration",
       "kind": "required dependency",

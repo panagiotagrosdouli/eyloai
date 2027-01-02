@@ -127,7 +127,9 @@ function nextDeadline(value) {
     .filter(item => typeof item === 'string')
     .map(item => ({ item, days: fundingDaysUntil(item) })).filter(({ days }) => days !== null)
     .sort((left, right) => left.days - right.days);
-  return (dated.find(({ days }) => days >= 0) || dated.at(-1))?.item || '';
+  const next = (dated.find(({ days }) => days >= 0) || dated.at(-1))?.item || '';
+  // The portal stores midnight as a full timestamp. Show the calendar date only.
+  return next.replace(/T00:00:00(?:\.0+)?(?:Z|[+-]00:?00)$/, '');
 }
 
 function euCall(item) {
@@ -179,7 +181,7 @@ function euCall(item) {
   };
 }
 
-async function searchEuCalls(query, limit) {
+export async function searchEuCalls(query, limit) {
   const form = new FormData();
   form.append('query', new Blob([JSON.stringify({
     bool: { must: [{ terms: { type: ['1'] } }, { terms: { status: ['31094502', '31094501'] } }] },

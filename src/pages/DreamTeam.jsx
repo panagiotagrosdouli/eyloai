@@ -3,6 +3,7 @@ import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import { normalizeTeamPlanningDraft } from '@/lib/team-planner-completeness.mjs';
 import { annotateTeamCandidates } from '@/lib/team-planner-topic-overlap.mjs';
 import React, { useState, useEffect, useRef } from 'react';
+import { projectSearchTerms } from '@/lib/home/day-board.mjs';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { base44 } from '@/api/base44Client';
@@ -107,6 +108,10 @@ function TeamPlanner({ ownerId }) {
     buildRequest.current = controller;
     const isCurrent = () => alive.current && buildRequest.current === controller && !signal.aborted;
     buildRef.current = true;
+    // A project's goal also says what to write or plan ("develop a grant proposal").
+    // The public index needs only its topic, or it returns unrelated people.
+    const project = projects.find(item => item.id === selectedProjectId);
+    const topicQuery = (project && searchQuery === `${project.title}: ${project.goal}` && projectSearchTerms(project)) || searchQuery;
     setQuery(searchQuery);
     setLoading(true);
     setTeam(null);
@@ -115,9 +120,9 @@ function TeamPlanner({ ownerId }) {
     try {
       const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
       if (!isCurrent() || session.user.id !== ownerId) return;
-      const researchers = await searchOpenAlexAuthors(searchQuery, 8, { signal, throwOnError: true });
+      const researchers = await searchOpenAlexAuthors(topicQuery, 8, { signal, throwOnError: true });
       if (!isCurrent()) return;
-      const institutions = await searchOpenAlexInstitutions(searchQuery, 5, { signal, throwOnError: true, publicationFallback: true });
+      const institutions = await searchOpenAlexInstitutions(topicQuery, 5, { signal, throwOnError: true, publicationFallback: true });
       if (!isCurrent()) return;
       const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
       if (!isCurrent() || current.user.id !== ownerId) return;
