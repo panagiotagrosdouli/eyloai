@@ -3,12 +3,12 @@
 .convergence path { fill: none; stroke: url(#thread); stroke-width: 1.3; opacity: .7; }
 .convergence path.convergence-light { stroke: #9fe3ff; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: .12 1; stroke-dashoffset: .12; opacity: 1; animation: thread-light 4.5s linear infinite; }
 .convergence text { fill: #b4c4e4; font: 500 17px Inter, sans-serif; }
-/* The selected EYRA lockup, unchanged, on its white plate. */
-.convergence-mark { position: absolute; z-index: 1; left: -4%; top: 47.2%; width: 54%; padding: 4% 3.5%; border-radius: 1.1rem; background: #fff; box-shadow: 0 0 6rem #6a5cff73; transform: translateY(-50%); }
-.convergence-mark img { display: block; width: 100%; height: auto; }
+/* The public hero uses only EYRA's selected orb; the full lockup stays in the deeper EYRA section. */
+.convergence-mark { position: absolute; z-index: 1; left: 3%; top: 47.2%; width: 30%; border-radius: 50%; filter: drop-shadow(0 0 3.5rem #6a5cff9c); transform: translateY(-50%); }
+.convergence-mark img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
 /* From the mark to the line of the next section, whatever the window width. */
 .convergence-out { position: absolute; bottom: 0; left: calc(var(--landing-gutter) + 1.5px); width: calc(var(--scene) * .23); height: calc(var(--scene) * .5); overflow: visible; }
 .convergence-out path { fill: none; stroke: #24aaf3; stroke-width: 3; vector-effect: non-scaling-stroke; }
 @keyframes thread-light { to { stroke-dashoffset: -1; } }
-@media (max-width: 47.99rem) { .convergence { aspect-ratio: 760 / 620; } .convergence text { display: none; } .convergence > svg { left: 20%; } .convergence-mark { left: 0; width: 66%; } .convergence-out { width: calc(var(--scene) * .33); height: calc(var(--scene) * .42); } }
+@media (max-width: 47.99rem) { .convergence { aspect-ratio: 760 / 620; } .convergence text { display: none; } .convergence > svg { left: 20%; } .convergence-mark { left: 4%; width: 36%; } .convergence-out { width: calc(var(--scene) * .33); height: calc(var(--scene) * .42); } }
 @media (prefers-reduced-motion: reduce) { .convergence path.convergence-light { animation: none; stroke-dasharray: none; } }

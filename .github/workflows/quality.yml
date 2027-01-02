@@ -65,6 +65,9 @@ jobs:
       - name: Signed-in research home browser checks
         run: npm run test:e2e:home
 
+      - name: First visit, sign-up and return browser checks
+        run: npm run test:e2e:first-session
+
       - name: Run browser authentication regressions
         run: npm run test:e2e:auth
 

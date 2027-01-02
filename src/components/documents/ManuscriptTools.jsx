@@ -1,3 +1,4 @@
+import { EYRA_REPLY_TIMEOUT_MS } from '@/lib/eyra-reply-timeout.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookMarked, FileDown, Loader2, Plus, Quote, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -177,7 +178,7 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
     if (draftRequest.current || !selected.length || selected.length > MAX_DRAFT_SOURCES) return;
     const controller = new AbortController();
     draftRequest.current = controller;
-    const timer = window.setTimeout(() => controller.abort(), 90000);
+    const timer = window.setTimeout(() => controller.abort(), EYRA_REPLY_TIMEOUT_MS);
     setDrafting(true); setDraft(''); setDraftError('');
     try {
       const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });

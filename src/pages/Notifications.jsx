@@ -13,6 +13,7 @@ const FILTERS = [
   { id: 'researcher', label: 'Researchers' },
   { id: 'institution', label: 'Institutions' },
   { id: 'opportunity', label: 'Funding' },
+  { id: 'automation', label: 'Automations' },
 ];
 
 export default function Notifications() {

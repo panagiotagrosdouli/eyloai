@@ -1,3 +1,4 @@
+import { EYRA_REPLY_TIMEOUT_MS } from '@/lib/eyra-reply-timeout.mjs';
 import { workspaceDataError } from '@/lib/workspace-schema-error.mjs';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -39,7 +40,7 @@ function LessonTutor({ lesson, ownerId }) {
     const controller = new AbortController();
     request.current = controller;
     setBusy(true); setError(''); setAnswer('');
-    const timeout = setTimeout(() => controller.abort(), 90000);
+    const timeout = setTimeout(() => controller.abort(), EYRA_REPLY_TIMEOUT_MS);
     try {
       await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
       controller.signal.throwIfAborted();
@@ -203,7 +204,7 @@ function PrivateLearn({ ownerId }) {
     setGenerating(true); setError(''); setStatus(''); setPreview([]); setPreviewDescription(''); setPreviewNoteId(null); setPreviewQuizLinks({});
     const controller = new AbortController(); abortRef.current = controller;
     const generatedFromNoteId = sourceNoteId || null;
-    const timeout = setTimeout(() => controller.abort(), 90_000);
+    const timeout = setTimeout(() => controller.abort(), EYRA_REPLY_TIMEOUT_MS);
     try {
       const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
       if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');

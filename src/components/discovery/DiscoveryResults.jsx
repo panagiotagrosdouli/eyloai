@@ -26,6 +26,7 @@ import { useToast } from '@/components/ui/use-toast';
 import EvidenceTable from '@/components/discovery/EvidenceTable';
 import PaperSummary from '@/components/eyra/PaperSummary';
 import { Link, useNavigate } from 'react-router-dom';
+import FollowTopic from '@/components/monitoring/FollowTopic';
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: Target },
@@ -531,6 +532,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
                 : searchSaved ? <CheckCircle2 size={15} /> : <Bookmark size={15} />}
               {searchSaved ? 'Search saved' : 'Save search'}
             </button>
+            <FollowTopic topic={results.query} className="flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary/40" />
             {!activeProject ? (
               <button
                 onClick={createProject}

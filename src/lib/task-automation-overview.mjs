@@ -1,4 +1,5 @@
 import { readWorkbench } from './product-workbench.mjs';
+import { describeWorkflowSchedule, nextScheduledDay } from './workflow-schedule.mjs';
 
 const MAX_PROJECTS = 1000;
 const MAX_RUNS_PER_PROJECT = 50;
@@ -19,6 +20,7 @@ function validRuns(value) {
       id: run.id,
       createdAt: run.created_at,
       taskCount: run.task_ids.length,
+      scheduled: typeof run.scheduled_for === 'string',
     }))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.id.localeCompare(b.id));
   return { runs: valid.slice(0, MAX_RUNS_PER_PROJECT), ignored: records.length - valid.length + (value != null && !Array.isArray(value) ? 1 : 0), truncated: Math.max(0, valid.length - MAX_RUNS_PER_PROJECT) };
@@ -27,12 +29,14 @@ function validRuns(value) {
 /**
  * Converts only owner-scoped Project rows retrieved by the authenticated
  * Project facade into a display model. Never accepts arbitrary cross-user IDs
- * from the URL, and never interprets a manual workflow as scheduled.
+ * from the URL, and treats a workflow as scheduled only when its owner saved a
+ * schedule.
  */
-export function summarizeTaskAutomations(projects) {
+export function summarizeTaskAutomations(projects, today = new Date().toISOString().slice(0, 10)) {
   if (!Array.isArray(projects)) throw new Error('Project list is unavailable.');
   const rows = [];
   let totalWorkflows = 0;
+  let scheduledWorkflows = 0;
   let totalRuns = 0;
   let unreadableProjects = 0;
   let ignoredRuns = 0;
@@ -48,6 +52,8 @@ export function summarizeTaskAutomations(projects) {
       workflows = readWorkbench(project, 'workflows').records.map(record => ({
         id: record.id,
         title: record.title,
+        schedule: describeWorkflowSchedule(record),
+        nextRun: nextScheduledDay(record, today),
         steps: record.steps.split('\n').map(step => step.trim()).filter(Boolean),
       }));
     } catch {
@@ -63,11 +69,13 @@ export function summarizeTaskAutomations(projects) {
       error,
     });
     totalWorkflows += workflows.length;
+    scheduledWorkflows += workflows.filter(workflow => workflow.nextRun).length;
     totalRuns += runs.length;
   }
   return {
     projects: rows,
     totalWorkflows,
+    scheduledWorkflows,
     visibleRuns: totalRuns,
     unreadableProjects,
     ignoredRuns,

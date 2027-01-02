@@ -205,3 +205,18 @@
 .day-new .paper-institution { margin: 0; }
 .day-add { display: flex; gap: 1.5rem; margin-top: 1rem; }
 .day-add a, .day-new .calm-link { display: inline-flex; align-items: center; }
+
+/* Papers picked before signing in, and what was found for followed topics. */
+.home-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem 2.5rem; margin: clamp(1rem, 3vw, 2rem) clamp(1rem, 4vw, 4rem); padding: clamp(1.25rem, 3vw, 2rem); border-radius: 1rem; background: hsl(var(--card)); border: 2px solid #24aaf3; }
+.home-offer > div:first-child { flex: 1 1 22rem; min-width: 0; }
+.home-offer p { margin-top: .5rem; color: hsl(var(--muted-foreground)); line-height: 1.55; }
+.home-offer ul { margin-top: .9rem; display: grid; gap: .4rem; font-weight: 600; overflow-wrap: anywhere; }
+.home-offer-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.home-follow { margin-top: clamp(2.5rem, 5vw, 4rem); }
+.home-follow.is-news { margin: 0 0 clamp(2.5rem, 5vw, 4rem); }
+.home-follow-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; margin-top: .9rem; }
+.home-follow-offer p { flex: 1 1 20rem; color: hsl(var(--muted-foreground)); line-height: 1.55; }
+.home-follow-topics { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-top: 1rem; }
+.home-follow-topics li { display: inline-flex; align-items: center; gap: .6rem; min-width: 0; overflow-wrap: anywhere; }
+.home-follow-check { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; color: hsl(var(--muted-foreground)); }
+:is(.home-follow-topics, .home-follow-check) .calm-link { min-height: 2.75rem; }

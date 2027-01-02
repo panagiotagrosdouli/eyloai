@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
+import SearchAllLink from '@/components/search/SearchAllLink';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
 
@@ -293,6 +294,7 @@ ${RANKING_LENGTH_RULE} Use only supplied ids. Do not add opportunities or change
       {/* Header */}
       <div className="mb-10">
         <h1 className="eylo-page-heading">Funding</h1>
+        <SearchAllLink className="mt-3" />
       </div>
       {searchParams.get('project_id') && (
         <div className="mb-5 max-w-2xl rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs leading-5 text-foreground">

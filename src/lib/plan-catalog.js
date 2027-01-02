@@ -12,6 +12,7 @@ export const PLAN_CATALOG = [
       "Paper and researcher search",
       "Library, notes and projects",
       "Writing with citations",
+      "Follow one topic",
       `${MONTHLY_AI_ACTIONS.free} EYRA answers a month`,
     ],
   },

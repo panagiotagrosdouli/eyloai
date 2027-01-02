@@ -45,7 +45,7 @@ export const PRODUCT_TOOLS = [
     25,
     "workflows",
     "Workflow Builder",
-    "Preview and create a bounded, idempotent task workflow.",
+    "Turn a list of steps into tasks, once or on a schedule.",
     "project",
   ],
   [

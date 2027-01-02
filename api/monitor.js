@@ -362,6 +362,16 @@ export default async function handler(request, response) {
       }
     }
 
+    let scheduledWorkflows = { created: 0, skipped: 0, failed: 1 };
+    try {
+      scheduledWorkflows = await supabase('rpc/run_scheduled_workflows', {
+        method: 'POST',
+        body: JSON.stringify({ p_today: isoDay(Date.now()) }),
+      });
+    } catch (error) {
+      console.error('Scheduled workflow run failed', { status: error?.status || null });
+    }
+
     // Return a retryable failure to the scheduler whenever any watchlist
     // failed. Successfully persisted discoveries remain saved and subsequent
     // invocations safely skip them via the database uniqueness constraint.
@@ -386,6 +396,7 @@ export default async function handler(request, response) {
       invalid_queries: invalidQueries,
       partial_failure: failed > 0,
       daily_briefings: dailyBriefings,
+      scheduled_workflows: scheduledWorkflows,
       completed_at: new Date().toISOString(),
     });
   } catch (error) {

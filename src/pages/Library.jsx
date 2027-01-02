@@ -24,6 +24,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { loadLibraryCollectionPage, loadLibraryView } from '@/lib/library-view.mjs';
 import { isSafeLiteratureSourceUrl } from '@/lib/literature-review-protocol.mjs';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
+import SearchAllLink from '@/components/search/SearchAllLink';
 
 function downloadReferences(content, filename, mimeType) {
   const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
@@ -308,6 +309,7 @@ export default function Library() {
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
         <h1 className="eylo-page-heading">Library</h1>
         <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">Everything you saved.</p>
+        <SearchAllLink className="mt-3" />
       </header>
 
       <section aria-label="Library context" className="premium-library-context mb-6 rounded-2xl border border-border/70 bg-card/60 p-3 sm:flex sm:items-end sm:justify-between sm:gap-4">

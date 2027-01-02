@@ -14,6 +14,7 @@ import moment from 'moment';
 import { getResearchIdeaForNewProject } from '@/lib/discovery/workspaceSignup';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
+import SearchAllLink from '@/components/search/SearchAllLink';
 
 const PROJECT_PAGE_SIZE = 100;
 
@@ -231,6 +232,7 @@ function OwnedProjects({ user }) {
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
           <h1 className="eylo-page-heading">Your projects</h1>
           <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">Organize your research projects.</p>
+          <SearchAllLink className="mt-3" />
         </div>
         <button
           onClick={() => setShowNew(true)}

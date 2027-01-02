@@ -1,5 +1,6 @@
 import { parseWorkflowTaskTitles } from "./product-operation-recovery.mjs";
 import { moneyToMinor } from "./project-budget.mjs";
+import { describeWorkflowSchedule, validateWorkflowSchedule } from "./workflow-schedule.mjs";
 export const WORKBENCH_TOOLS = {
   spaces: {
     id: 4,
@@ -260,7 +261,10 @@ export function validateWorkbenchRecord(tool, row) {
     throw new Error(
       "Add an interview goal, question and a bounded practice duration.",
     );
-  if (tool === "workflows") parseWorkflowTaskTitles(row.steps);
+  if (tool === "workflows") {
+    parseWorkflowTaskTitles(row.steps);
+    validateWorkflowSchedule(row);
+  }
   if (tool === "studio" && (!row.content.trim() || !row.purpose.trim()))
     throw new Error("Add a purpose and document content.");
   if (tool === "methodology" && (!row.question.trim() || !row.approach.trim()))
@@ -349,9 +353,10 @@ export function previewWorkbenchRecord(tool, row, projectNames = {}) {
   if (tool === "interview")
     return `Goal: ${row.role}\nQuestion: ${row.question}\nPractice duration: ${row.seconds}s\nAnswer: ${row.answer}\nNo automated competency score.`;
   if (tool === "workflows")
-    return parseWorkflowTaskTitles(row.steps)
-      .map((s, i) => `${i + 1}. Create task: ${s}`)
-      .join("\n");
+    return [
+      ...parseWorkflowTaskTitles(row.steps).map((s, i) => `${i + 1}. Create task: ${s}`),
+      ...(validateWorkflowSchedule(row) === "none" ? [] : [describeWorkflowSchedule(row)]),
+    ].join("\n");
   if (tool === "studio")
     return `${row.purpose}\nAudience: ${row.audience}\n\n${row.content}`;
   if (tool === "methodology")
