@@ -2,6 +2,11 @@ export const REMOTIVE_SOURCE_URL = 'https://remotive.com/remote-jobs/api';
 const VALID_SNAPSHOT_SOURCES = new Set(['Remotive']);
 const EUROPEAN_COUNTRIES = /\b(austria|belgium|bulgaria|croatia|cyprus|czechia|denmark|estonia|finland|france|germany|greece|hungary|iceland|ireland|italy|latvia|liechtenstein|lithuania|luxembourg|malta|netherlands|norway|poland|portugal|romania|serbia|slovakia|slovenia|spain|sweden|switzerland|ukraine|united kingdom|scotland|wales|england|northern ireland|paris|berlin|munich|rome|milan|madrid|barcelona|amsterdam|brussels|vienna|prague|dublin|lisbon|stockholm|oslo|copenhagen|helsinki|zurich|geneva)\b/i;
 
+const NAMED_ENTITIES = {
+  mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”',
+  hellip: '…', bull: '•', middot: '·', sect: '§', euro: '€', pound: '£', reg: '®', trade: '™', copy: '©',
+};
+
 export function plainText(value = '') {
   return String(value)
     .replace(/&nbsp;/gi, ' ')
@@ -10,6 +15,7 @@ export function plainText(value = '') {
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
+    .replace(/&([a-z]+);/g, (entity, name) => NAMED_ENTITIES[name] || entity)
     .replace(/&#(\d+);/g, (_, number) => {
       const codePoint = Number(number);
       return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : ' ';

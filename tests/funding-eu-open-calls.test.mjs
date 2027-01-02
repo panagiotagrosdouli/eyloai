@@ -28,7 +28,7 @@ test('only EU calls that can still be applied to are returned, open ones first',
   try {
     await handler({ method: 'GET', headers: { authorization: 'Bearer test' }, query: { q: 'robotics' } }, response);
     assert.deepEqual(response.body.items.map(item => [item.source_id, item.status]), [['OPEN-2099', 'Open'], ['SOON-2099', 'Forthcoming']]);
-    assert.match(response.body.items[0].deadline, /^2099-02-01/);
+    assert.match(response.body.items[0].deadline, /^2099-02-01$/);
     assert.equal(response.body.partial_results, false);
     assert.ok(requested.bool.must[1].terms.status.includes('31094502'));
   } finally {

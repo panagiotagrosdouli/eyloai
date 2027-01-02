@@ -1,0 +1,26 @@
+name: Daily live data check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 9 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check public routes
+        run: node scripts/smoke-public.mjs https://eyloai.vercel.app
+      - name: Check that live sources return results
+        if: always()
+        run: node scripts/check-live-data.mjs https://eyloai.vercel.app
