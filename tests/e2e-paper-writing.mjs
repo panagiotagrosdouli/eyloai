@@ -45,7 +45,9 @@ try {
       const query = new URL(route.request().url()).searchParams;
       if (query.get('provider') === 'crossref') return json(route, { message: { DOI: '10.1038/nature14539', title: ['Deep learning'], author: [['Yann', 'LeCun'], ['Yoshua', 'Bengio'], ['Geoffrey', 'Hinton']].map(([given, family]) => ({ given, family })), 'container-title': ['Nature'], published: { 'date-parts': [[2015]] }, volume: '521', issue: '7553', page: '436-444', type: 'journal-article' } });
       if (query.get('link') === 'self') return json(route, { meta: { count: 1 }, results: [openAlexWork('W9', 'Deep learning')] });
-      return json(route, { meta: { count: 1 }, results: [openAlexWork(query.get('link') === 'cited_by' ? 'W21' : 'W20', query.get('link') === 'cited_by' ? 'A later paper' : 'An earlier paper')] });
+      const start = { references: 1992, cited_by: 2016, related: 2009 }[query.get('link')];
+      const others = Array.from({ length: 19 }, (_, index) => ({ ...openAlexWork(`W${start}${index}`, `Connected study ${start}-${index}`), publication_year: start + index * 7 % (start === 2016 ? 11 : 22), cited_by_count: Math.round(10 ** (index * 5 % 17 / 4)) }));
+      return json(route, { meta: { count: start === 2016 ? 48211 : 20 }, results: [openAlexWork(query.get('link') === 'cited_by' ? 'W21' : 'W20', query.get('link') === 'cited_by' ? 'A later paper' : 'An earlier paper'), ...others] });
     });
     await context.route(`${sb}/**`, async route => {
       const request = route.request(), url = new URL(request.url());
@@ -119,6 +121,17 @@ try {
     await connected.getByText('Saved', { exact: true }).waitFor();
     assert.equal(created.length, 1);
     assert.match(JSON.stringify(created[0]), /Fixture Journal/);
+    await connected.getByRole('button', { name: 'Map', exact: true }).click();
+    const map = connected.getByRole('group', { name: 'Citation map of Deep learning' });
+    await map.waitFor();
+    const later = map.getByRole('button', { name: 'A later paper, 2022, Cited by' });
+    assert.equal(await map.getByRole('button').count(), 59, 'Sixty results, one of them in two lists, are each drawn once');
+    await later.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await later.getAttribute('aria-pressed'), 'true');
+    await connected.getByRole('link', { name: /A later paper/ }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'No horizontal overflow with the map open');
+    if (shots) await connected.screenshot({ path: `${shots}/map-${width}.png` });
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`paper writing ${width}px: pass`);
