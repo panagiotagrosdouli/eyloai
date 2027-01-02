@@ -10,6 +10,8 @@ import { useAuth } from '@/lib/AuthContext';
 import { visibleOwnerProfileState } from '@/lib/auth/owner-scoped-profile.mjs';
 import { buildContinueItems, buildProjectSteps, countLabel } from '@/lib/home/workspace-summary.mjs';
 import DayBoard, { NewPapers } from './DayBoard';
+import GuestWorkOffer from './GuestWorkOffer';
+import { FollowedTopics } from '@/components/monitoring/FollowTopic';
 import ResearchConvergence from './ResearchConvergence';
 import './calm-home.css';
 
@@ -126,6 +128,7 @@ export default function EyraHome({ onSearch }) {
 
   return (
     <main className="eylo-home calm-home premium-personal-dashboard" aria-labelledby="home-title">
+      {ownerId && <GuestWorkOffer key={ownerId} ownerId={ownerId} onSaved={retryProfile} />}
       <section className="home-stage">
         <div className="home-grid">
           <div className="home-main">
@@ -191,6 +194,7 @@ export default function EyraHome({ onSearch }) {
           </section>
         ) : (
           <>
+            {loaded && ownerId && <FollowedTopics ownerId={ownerId} newsOnly />}
             {loaded && !profileError && (
               <div className="day-grid">
                 <DayBoard ownerId={ownerId} tasks={tasks} tasksAvailable={!hasSourceWarning('tasks')} />
@@ -225,6 +229,7 @@ export default function EyraHome({ onSearch }) {
                 </div>
               </section>
             )}
+            {loaded && ownerId && <FollowedTopics ownerId={ownerId} suggestion={String(searches[0]?.query || '').trim()} />}
             <section className="home-continue" aria-labelledby="workspace-heading">
               <h2 id="workspace-heading">Continue your research</h2>
               {!loaded ? (

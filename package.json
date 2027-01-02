@@ -15,6 +15,7 @@
     "test": "node --test tests/*.test.mjs",
     "test:e2e:careers": "node tests/e2e-careers.mjs",
     "test:e2e:home": "node tests/e2e-home.mjs",
+    "test:e2e:first-session": "node tests/e2e-first-session.mjs",
     "test:e2e:auth": "node tests/e2e-auth.mjs",
     "test:e2e:session": "node tests/e2e-session-boundary.mjs",
     "test:e2e:paper": "node tests/e2e-paper-writing.mjs",
