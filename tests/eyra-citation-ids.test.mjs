@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkEyraCitationIds, isSafeEyraSourceUrl } from '../src/lib/eyra-citation-ids.mjs';
+import { checkEyraCitationIds, isSafeEyraSourceUrl, linkEyraCitations } from '../src/lib/eyra-citation-ids.mjs';
 
 const sources = [
   { id: 'P1', title: 'Publication 1', url: 'https://openalex.org/W100' },
@@ -104,4 +104,10 @@ test('record IDs written without brackets are linked, other uses of the same tex
   assert.equal(answer, '| Use | Supported by [P6] (survey) |\nFusion helps [P1, P3]. Βλ. [P1, P3]. Already [P1].');
   assert.deepEqual(checkEyraCitationIds(answer, sources).citedIds.sort(), ['P1', 'P3', 'P6']);
   for (const text of ['the P1 receptor', 'cited by P53', 'from P1-type cells', '(P9)']) assert.equal(bracketEyraCitations(text, sources), text);
+});
+
+test('a citation opens its own record, and nothing else becomes a link', () => {
+  assert.equal(linkEyraCitations('Seen [P1, P2].', sources), 'Seen [\\[P1\\]](<https://openalex.org/W100>) [\\[P2\\]](<https://openalex.org/W200>).');
+  assert.equal(linkEyraCitations('Unknown [P9], linked [P1](https://openalex.org/W100), list [1].', sources), 'Unknown [P9], linked [P1](https://openalex.org/W100), list [1].');
+  assert.equal(linkEyraCitations('Unsafe [P1]', [{ id: 'P1', url: 'javascript:alert(1)' }]), 'Unsafe [P1]');
 });

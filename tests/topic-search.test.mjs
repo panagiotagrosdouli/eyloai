@@ -38,3 +38,9 @@ test('the shared search sends the English topic of a Greek question to every ind
     assert.equal(english.searched_as, '');
   } finally { globalThis.fetch = original; }
 });
+
+test('titles and abstracts show characters, not markup', () => {
+  const [paper] = rankPaperRecords([{ id: 'W1', title: 'Sleep quality &amp; <i>memory</i> in adults', authors: 'Ada Smith', year: 2021, doi: '10.1000/one', source: 'OpenAlex', source_index: 'OpenAlex', summary: 'p &lt; 0.05 &#8211; sleep and memory.' }], 'sleep memory');
+  assert.equal(paper.title, 'Sleep quality & memory in adults');
+  assert.equal(paper.summary, 'p < 0.05 – sleep and memory.');
+});

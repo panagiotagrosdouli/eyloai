@@ -17,6 +17,8 @@ export function retrievalCoverageIncomplete(groups, failedCount) {
  */
 export function retrievalCoverageNotice(evidence) {
   return evidence?.attempted === true && evidence.coverageIncomplete === true
-    ? 'Retrieval limitation: some requested sources were unavailable or their coverage was not confirmed. This is not an exhaustive search; missing records do not establish nonexistence.'
+    ? evidence.greek === true
+      ? 'Κάποιες πηγές δεν απάντησαν. Η αναζήτηση δεν είναι πλήρης, οπότε μπορεί να υπάρχουν και άλλες μελέτες.'
+      : 'Retrieval limitation: some requested sources were unavailable or their coverage was not confirmed. This is not an exhaustive search; missing records do not establish nonexistence.'
     : '';
 }
