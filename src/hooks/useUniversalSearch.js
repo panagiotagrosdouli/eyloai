@@ -36,12 +36,13 @@ export function publishUniversalSearchRecord({ ownerId, type, record }) {
   listeners.forEach(listener => listener({ ownerId, type, record }));
 }
 
-export default function useUniversalSearch(initialQuery = '') {
+export default function useUniversalSearch(initialQuery = '', options = {}) {
   const { user, status } = useAuth();
   const ownerId = user?.id || '';
+  const enabled = options.enabled !== false;
   const [query, setQuery] = useState(initialQuery || '');
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery || '');
-  const [state, setState] = useState({ records: [], failed: 0, loading: Boolean(ownerId), error: null });
+  const [state, setState] = useState({ records: [], failed: 0, loading: Boolean(ownerId && enabled), error: null });
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -59,6 +60,10 @@ export default function useUniversalSearch(initialQuery = '') {
   }, [query]);
 
   useEffect(() => {
+    if (!enabled) {
+      setState(current => ({ ...current, loading: false, error: null }));
+      return undefined;
+    }
     if (status !== 'authenticated' || !ownerId) {
       setState({ records: [], failed: 0, loading: false, error: null });
       return undefined;
@@ -71,7 +76,7 @@ export default function useUniversalSearch(initialQuery = '') {
       if (active && mounted.current) setState(current => ({ ...current, loading: false, error }));
     });
     return () => { active = false; };
-  }, [ownerId, status]);
+  }, [enabled, ownerId, status]);
 
   useEffect(() => {
     const listener = event => {
