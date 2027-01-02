@@ -22,6 +22,7 @@ function mockResponse(payload, status = 200) {
     ok: status >= 200 && status < 300,
     status,
     json: async () => payload,
+    text: async () => JSON.stringify(payload),
   };
 }
 
