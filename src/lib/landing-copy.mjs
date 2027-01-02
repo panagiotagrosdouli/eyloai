@@ -1,5 +1,6 @@
 const catalogs = {
   el: {
+    "From question to paper.": "Από την ερώτηση στο paper.",
     "Your query is used to retrieve public scholarly records from connected indexes. Open the original publication and verify it before relying on a result.": "Το ερώτημά σου ψάχνει δημόσιες επιστημονικές εγγραφές. Άνοιξε την αρχική δημοσίευση και έλεγξέ την πριν βασιστείς σε ένα αποτέλεσμα.",
     "What EYLO does": "Τι κάνει το EYLO",
     "What EYRA does": "Τι κάνει η EYRA",

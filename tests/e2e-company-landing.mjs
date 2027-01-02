@@ -133,7 +133,7 @@ try {
   assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
   assert.match(
     await page.getByRole("heading", { level: 1 }).innerText(),
-    /^Your research,\s*all in one place\.$/,
+    /^From question to paper\.$/,
   );
   assert.equal(
     await page.locator('link[rel="canonical"]').getAttribute("href"),
@@ -172,9 +172,9 @@ try {
     "What EYLO does",
     "Compare the studies you find",
     "Explore the workspace",
-    "Evidence first. Researcher in control.",
+    "Keep everything in one project",
+    "Write the paper, references included",
     "Think further with EYRA.",
-    "For the global academic community.",
     "Make room for your next idea.",
   ])
     assert.ok(
@@ -197,11 +197,11 @@ try {
     ["Funding", "/register?from=%2Fopportunities"],
   ];
   for (const [title, destination] of productLinks) {
-    const link = ecosystem.getByRole("link", { name: new RegExp("^" + title + " [A-Z]") });
+    const link = ecosystem.getByRole("link", { name: title, exact: true });
     await link.waitFor();
     assert.equal(await link.getAttribute("href"), "/eyloai" + destination);
   }
-  assert.equal(await ecosystem.getByRole("link").count(), 14);
+  assert.equal(await ecosystem.getByRole("link").count(), 12);
   assert.equal(await ecosystem.getByRole("searchbox").count(), 0);
   assert.equal(await ecosystem.getByRole("button", { name: /Show all .* workflows/ }).count(), 0);
   assert.equal(await ecosystem.getByText("Account required", { exact: true }).count(), 0);
@@ -510,7 +510,7 @@ try {
   await page.goto(`${base}#ecosystem`);
   await page
     .locator("#ecosystem")
-    .getByRole("link", { name: /^Workspace / })
+    .getByRole("link", { name: "Workspace", exact: true })
     .click();
   await page
     .getByRole("heading", {
@@ -522,7 +522,7 @@ try {
   assert.equal(new URL(page.url()).searchParams.get("from"), "/projects");
   await page.goto(base);
   await page
-    .locator("#about")
+    .getByRole("contentinfo")
     .getByRole("link", { name: "Create a workspace", exact: true })
     .click();
   await page
@@ -534,12 +534,12 @@ try {
   assert.equal(new URL(page.url()).pathname, "/eyloai/register");
   await page.goto(base);
   await page
-    .getByRole("link", { name: "Explore literature", exact: true })
+    .getByRole("link", { name: "Discover research", exact: true })
     .first()
     .click();
   assert.equal(new URL(page.url()).pathname, "/eyloai/discover");
   await page.goto(base);
-  const eyraEntry = page.locator("#about").getByRole("link", { name: "Open EYRA", exact: true });
+  const eyraEntry = page.locator("#how-it-works").getByRole("link", { name: "Open EYRA", exact: true });
   await eyraEntry.waitFor({ state: "visible" });
   assert.equal(await eyraEntry.count(), 1);
   await eyraEntry.click();
@@ -606,11 +606,11 @@ try {
   await page.getByRole("combobox", { name: "Language" }).selectOption("el");
   await page.getByRole("searchbox", { name: "Τι ερευνάς;" }).waitFor();
   await page.reload();
-  await page.getByRole("heading", { level: 1, name: /Η έρευνά σου/ }).waitFor();
+  await page.getByRole("heading", { level: 1, name: /Από την ερώτηση/ }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("eylo_prefs")).notifications_browser), true);
   await page.getByRole("combobox", { name: "Γλώσσα" }).selectOption("en");
-  await page.getByRole("heading", { level: 1, name: /Your research/ }).waitFor();
+  await page.getByRole("heading", { level: 1, name: /From question/ }).waitFor();
   assert.deepEqual(badAssets, [], "all brand/build assets load under /eyloai/");
   assert.deepEqual(errors, [], "no uncaught browser errors");
   console.log(
