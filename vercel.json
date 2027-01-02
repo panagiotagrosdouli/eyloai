@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "git": { "deploymentEnabled": { "main": true, "**": false } },
   "buildCommand": "npm run build",
   "ignoreCommand": "node scripts/check-vercel-supabase-environment.mjs --vercel-ignore",
   "outputDirectory": "dist",
