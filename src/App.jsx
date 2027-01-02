@@ -10,6 +10,7 @@ import ScrollToTop from './components/ScrollToTop';
 import BrandLogo, { EyraOrb } from '@/components/brand/BrandLogo';
 import { WorkspaceNavigationProvider } from '@/components/layout/WorkspaceNavigationProvider';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import PrimaryHostAuth from '@/components/system/PrimaryHostAuth';
 import { redactAnalyticsEvent } from '@/lib/product-analytics';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
@@ -251,6 +252,7 @@ function App() {
           <ScrollToTop />
           <RouteErrorBoundary>
           <Suspense fallback={<PageLoader />}>
+            <PrimaryHostAuth>
             <Routes>
               <Route path="/" element={<PublicEntry><Landing /></PublicEntry>} />
               <Route path="/start" element={<GettingStarted />} />
@@ -273,6 +275,7 @@ function App() {
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/*" element={<AuthenticatedApp />} />
             </Routes>
+            </PrimaryHostAuth>
           </Suspense>
           </RouteErrorBoundary>
           </WorkspaceNavigationProvider>

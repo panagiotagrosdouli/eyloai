@@ -34,8 +34,9 @@ async function supabase(path, options = {}) {
   if (!url) throw new Error('Supabase project URL is not configured.');
   const response = await fetch(`${url}/rest/v1/${path}`, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
   if (!response.ok) throw Object.assign(new Error(`Supabase ${path} failed: ${response.status}`), { status: response.status });
-  if (response.status === 204) return null;
-  return response.json();
+  // PostgREST answers a `return=minimal` insert with 201 and an empty body.
+  const body = await response.text();
+  return body ? JSON.parse(body) : null;
 }
 
 // Retry only transient provider failures. A scheduled check must not treat a
