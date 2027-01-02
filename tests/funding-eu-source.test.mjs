@@ -16,7 +16,7 @@ test('funding API merges verified EU calls with Grants.gov records', async () =>
       ok: true,
       json: async () => ({ results: [{
         content: 'Verified research call', summary: 'Official short scope from the portal',
-        metadata: { identifier: ['HORIZON-TEST-2026'], title: ['Verified research call'], status: ['31094501'], deadlineDate: ['2099-12-31'], eligibleApplicants: ['Research organisations'], keywords: ['["climate research","adaptation"]'] },
+        metadata: { identifier: ['HORIZON-TEST-2026'], title: ['Verified research call'], status: ['31094502'], deadlineDate: ['2099-12-31'], eligibleApplicants: ['Research organisations'], keywords: ['["climate research","adaptation"]'] },
       }] }),
     };
     throw new Error(`Unexpected upstream request: ${target}`);

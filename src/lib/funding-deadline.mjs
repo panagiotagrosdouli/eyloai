@@ -5,7 +5,7 @@ const DAY_MS = 86400000;
 export function fundingCalendarDay(value, source) {
   if (typeof value !== 'string') return null;
   const text = value.trim();
-  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2}))?$/.exec(text);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2}))?$/.exec(text);
   const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
   if (!iso && (!us || source !== 'Grants.gov')) return null;
   const [year, month, day] = iso ? iso.slice(1,4).map(Number) : [Number(us[3]), Number(us[1]), Number(us[2])];
@@ -15,7 +15,8 @@ export function fundingCalendarDay(value, source) {
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
   if (iso?.[4] !== undefined) {
     if (+iso[4] > 23 || +iso[5] > 59 || +(iso[6] || 0) > 59) return null;
-    const instant = Date.parse(text);
+    // The EU portal writes the offset without a colon.
+    const instant = Date.parse(text.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
     if (!Number.isFinite(instant)) return null;
     return Math.floor(instant / DAY_MS);
   }

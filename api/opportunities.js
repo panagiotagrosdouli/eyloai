@@ -1,4 +1,4 @@
-import { fundingDateSignals } from '../src/lib/funding-deadline.mjs';
+import { fundingDateSignals, fundingDaysUntil } from '../src/lib/funding-deadline.mjs';
 import { grantsSearchRows, euSearchRows } from '../src/lib/funding-provider-envelope.mjs';
 import { isSafeFundingSourceUrl } from '../src/lib/funding-comparison.mjs';
 import { plainText } from '../src/lib/remotive-feed.mjs';
@@ -7,6 +7,8 @@ import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 const GRANTS_SEARCH_URL = 'https://api.grants.gov/v1/api/search2';
 const GRANTS_DETAIL_URL = 'https://api.grants.gov/v1/api/fetchOpportunity';
 const EU_SEARCH_URL = 'https://api.tech.ec.europa.eu/search-api/prod/rest/search?apiKey=SEDIA&text=';
+// The portal's own submission-status filter: 31094502 is "Open for submission".
+const EU_STATUS = { '31094501': 'Forthcoming', '31094502': 'Open', '31094503': 'Closed' };
 const MAX_QUERY_LENGTH = 240;
 const MAX_RESULTS = 15;
 
@@ -113,6 +115,15 @@ function euText(value) {
   return '';
 }
 
+/** A two-stage or multi-cut-off topic lists several dates; show the next one. */
+function nextDeadline(value) {
+  const dated = (Array.isArray(value) ? value : [value])
+    .filter(item => typeof item === 'string')
+    .map(item => ({ item, days: fundingDaysUntil(item) })).filter(({ days }) => days !== null)
+    .sort((left, right) => left.days - right.days);
+  return (dated.find(({ days }) => days >= 0) || dated.at(-1))?.item || '';
+}
+
 function euCall(item) {
   // SEDIA has changed field casing between portal releases. Keep source facts
   // and links verbatim where possible; unknown fields remain explicitly empty.
@@ -136,10 +147,10 @@ function euCall(item) {
     : isSafeFundingSourceUrl(providerUrl) && /^https:\/\/ec\.europa\.eu\/info\/funding-tenders\/opportunities\/portal\/screen\/opportunities\/topic-details\/[A-Za-z0-9._-]+\/?$/.test(providerUrl) ? providerUrl : '';
   if ((!stableIdentifier && !fallbackId) || !sourceUrl) return null;
   const rawStatus = read('status');
-  const status = ({ '31094501': 'Open', '31094502': 'Closed', '31094503': 'Forthcoming' })[rawStatus] || rawStatus || 'Unknown';
+  const status = EU_STATUS[rawStatus] || rawStatus || 'Unknown';
   const title = read('title', 'callTitle', 'topicTitle') || euText(item?.content) || 'Untitled EU funding opportunity';
   const programme = read('programmeName', 'programme') || (/^HORIZON/i.test(identifier) ? 'Horizon Europe' : 'European Commission');
-  const deadline = read('deadlineDate', 'deadline', 'submissionDeadline');
+  const deadline = nextDeadline(data.deadlineDate ?? item?.deadlineDate) || read('deadlineDate', 'deadline', 'submissionDeadline');
   const openDate = read('openingDate', 'openDate', 'publicationDate');
   return {
     id: `eu:${stableIdentifier || fallbackId}`,
@@ -165,9 +176,11 @@ function euCall(item) {
 async function searchEuCalls(query, limit) {
   const form = new FormData();
   form.append('query', new Blob([JSON.stringify({
-    bool: { must: [{ terms: { type: ['1'] } }, { terms: { status: ['31094501'] } }] },
+    bool: { must: [{ terms: { type: ['1'] } }, { terms: { status: ['31094502', '31094501'] } }] },
   })], { type: 'application/json' }), 'query.json');
-  const url = `${EU_SEARCH_URL}${encodeURIComponent(query)}&pageSize=${limit}&pageNumber=1&sortBy=relevance`;
+  // One record per topic: each translation would repeat the same identifier.
+  form.append('languages', new Blob([JSON.stringify(['en'])], { type: 'application/json' }), 'languages.json');
+  const url = `${EU_SEARCH_URL}${encodeURIComponent(query)}&pageSize=${Math.min(50, limit * 2)}&pageNumber=1&sortBy=relevance`;
   const result = await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(12_000) });
   if (!result.ok) throw new Error(`EU Portal request failed: ${result.status}`);
   const payload = await result.json();
@@ -177,9 +190,12 @@ async function searchEuCalls(query, limit) {
   if (raw.length && mapped.every(call => !call)) throw new Error('EU portal records lacked a verifiable identifier and official topic link.');
   const counts = new Map();
   for (const call of mapped) if (call) counts.set(call.id, (counts.get(call.id) || 0) + 1);
-  const items = mapped.filter(call => call && counts.get(call.id) === 1);
+  const unique = mapped.filter(call => call && counts.get(call.id) === 1);
+  // The portal still lists some past topics as forthcoming. Nobody can apply to them.
+  const items = unique.filter(call => !(fundingDaysUntil(call.deadline) < 0))
+    .sort((left, right) => Number(right.status === 'Open') - Number(left.status === 'Open'));
   // Surface partial provider records explicitly rather than quietly claiming completeness.
-  return { items: items.slice(0, limit), partial: items.length !== raw.length };
+  return { items: items.slice(0, limit), partial: unique.length !== raw.length };
 }
 
 export default async function handler(request, response) {
