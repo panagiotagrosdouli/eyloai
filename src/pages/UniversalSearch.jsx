@@ -88,6 +88,13 @@ export default function UniversalSearch() {
   ], [deep]);
 
   return <main className="eylo-page premium-universal-search-page max-w-5xl" aria-labelledby="universal-search-title">
+    <nav aria-label="Return to your workspace" className="mb-6 flex flex-wrap gap-2">
+      {[["Home", "/home"], ["Projects", "/projects"], ["Library", "/library"]].map(([label, path]) => (
+        <Link key={path} to={path} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary">
+          {label}
+        </Link>
+      ))}
+    </nav>
     <header className="mb-8"><p className="eylo-eyebrow">Private workspace</p><h1 id="universal-search-title" className="eylo-page-heading">Search all of EYLO</h1><p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">Find anything you saved across your research workspace, then search connected scholarly sources when your library has no match.</p></header>
     <section aria-label="Universal search controls" className="mb-8 flex items-center gap-3 rounded-2xl border border-border/70 bg-card/60 p-2.5 sm:p-3">
       <Search size={18} className="ml-2 shrink-0 text-muted-foreground" aria-hidden="true" /><label className="sr-only" htmlFor="universal-search-input">Search all of EYLO</label><input id="universal-search-input" aria-label="Search your records" autoFocus type="search" maxLength={200} value={query} onChange={event => updateQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && showEmptySearch) { event.preventDefault(); void runDeepSearch(); } }} placeholder="Search papers, notes, projects, ideas…" className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm" /><span className="hidden rounded-md border border-border px-2 py-1 text-[10px] text-muted-foreground sm:inline">⌘ K</span>
