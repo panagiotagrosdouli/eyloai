@@ -218,6 +218,19 @@
       "description": "Explicit EYRA provider selection: gateway, ollama or openai. Without a selection EYRA stays disabled."
     },
     {
+      "name": "EYRA_FREE_POOL_ACTIONS",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging"
+      ],
+      "required": false,
+      "description": "Monthly EYRA action ceiling across all accounts, after which free accounts pause. Defaults to 2000."
+    },
+    {
       "name": "OLLAMA_BASE_URL",
       "class": "Server-only configuration",
       "kind": "optional integration",

@@ -308,7 +308,7 @@ try {
       assert.equal(await page.getByRole("button", { name: "Send your message" }).isDisabled(), true);
     }
     if (route === "plans") {
-      await page.getByText("$19", { exact: true }).waitFor();
+      await page.getByText("€7.99", { exact: true }).waitFor();
       await page
         .getByText(/Checkout becomes available when/)
         .waitFor();

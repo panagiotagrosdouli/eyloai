@@ -2,13 +2,13 @@ import { PAID_PLAN_CATALOG } from '@/lib/plan-catalog';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  ArrowRight, Building2, Check, Crown, Loader2, Rocket, ShieldCheck, Zap,
+  Check, Crown, GraduationCap, Loader2, ShieldCheck, Zap,
 } from 'lucide-react';
 import { getBillingStatus, openBillingPortal, startCheckout } from '@/lib/billing';
 import { checkoutReturnNotice } from '@/lib/billing-contract.mjs';
 import { useAuth } from '@/lib/AuthContext';
 
-const PLANS = PAID_PLAN_CATALOG.map(plan => ({ ...plan, icon: { pro: Zap, founder: Rocket, institution: Building2 }[plan.key] }));
+const PLANS = PAID_PLAN_CATALOG.map(plan => ({ ...plan, icon: { student: GraduationCap, pro: Zap }[plan.key] }));
 
 export default function Pricing() {
   const { user } = useAuth();
@@ -72,11 +72,11 @@ function OwnedPricing({ ownerId }) {
 
       <div className="mt-5 text-center"><button type="button" disabled={!!workingPlan} onClick={() => setAttempt(value => value + 1)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium disabled:opacity-40">Refresh billing status</button></div>
       {billing?.billing_configured && billing.checkout_blocked && <p role="status" className="mx-auto mt-4 max-w-3xl text-sm text-muted-foreground">An existing subscription is linked to your account. Manage it rather than starting another checkout.</p>}
-      <section className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      <section className="mt-10 grid gap-5 sm:grid-cols-2">
         {PLANS.map((plan, index) => {
           const Icon = plan.icon;
           const current = billing?.plan === plan.key;
-          const isCheckout = ['pro', 'founder'].includes(plan.key);
+          const isCheckout = plan.checkout === true;
           return (
             <motion.article
               key={plan.key}
@@ -102,10 +102,8 @@ function OwnedPricing({ ownerId }) {
                   {workingPlan === plan.key ? <Loader2 size={13} className="animate-spin motion-reduce:animate-none" /> : <Crown size={13} />}
                   {billing?.billing_configured ? billing.checkout_blocked ? 'Manage existing subscription' : `${billing.billing_mode === 'live' ? 'Choose' : 'Test'} ${plan.name}` : 'Not available yet'}
                 </button>
-              ) : plan.key === 'institution' ? (
-                <button disabled className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-xs font-semibold text-muted-foreground">Institution setup required <ArrowRight size={12} /></button>
               ) : (
-                <button disabled className="w-full rounded-xl border border-border py-2.5 text-xs font-semibold text-muted-foreground">Included by default</button>
+                <button disabled className="w-full rounded-xl border border-border py-2.5 text-xs font-semibold text-muted-foreground">Not available yet</button>
               )}
             </motion.article>
           );

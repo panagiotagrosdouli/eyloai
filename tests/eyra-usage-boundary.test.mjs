@@ -75,3 +75,44 @@ test('malformed, incomplete or failed usage reservations fail closed before any 
   globalThis.fetch = async () => { throw new Error('simulated unavailable provider'); };
   await assert.rejects(() => reserveUsage(identity, usageState(identity)), error => error.code === 'USAGE_CONTROLS_UNAVAILABLE');
 });
+
+test('an exhausted free pool stops free accounts before an action is recorded, and never paid ones', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const originalPool = process.env.EYRA_FREE_POOL_ACTIONS;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalPool === undefined) delete process.env.EYRA_FREE_POOL_ACTIONS; else process.env.EYRA_FREE_POOL_ACTIONS = originalPool;
+  });
+  process.env.EYRA_FREE_POOL_ACTIONS = '100';
+  const calls = [];
+  const serve = (head) => {
+    calls.length = 0;
+    globalThis.fetch = async (url, options) => {
+      calls.push(options.method);
+      return options.method === 'HEAD' ? head() : Response.json({ allowed: true, used: 1 });
+    };
+  };
+  const count = (range, status = 206) => () => new Response(null, { status, headers: range ? { 'content-range': range } : {} });
+  const free = usageState(identity);
+
+  serve(count('0-0/100'));
+  const refused = await reserveUsage(identity, free);
+  assert.equal(refused.allowed, false);
+  assert.equal(refused.poolExhausted, true);
+  assert.deepEqual(calls, ['HEAD']);
+
+  serve(count('0-0/99'));
+  assert.equal((await reserveUsage(identity, free)).allowed, true);
+  serve(count('*/0', 416));
+  assert.equal((await reserveUsage(identity, free)).allowed, true);
+
+  serve(count('0-0/5000'));
+  assert.equal((await reserveUsage(identity, { ...free, plan: 'pro', limit: 400 })).allowed, true);
+  assert.deepEqual(calls, ['POST']);
+
+  for (const broken of [count(null), count('0-0/*'), count('0-0/1', 503)]) {
+    serve(broken);
+    await assert.rejects(() => reserveUsage(identity, free), { code: 'USAGE_CONTROLS_UNAVAILABLE' });
+    assert.deepEqual(calls, ['HEAD']);
+  }
+});

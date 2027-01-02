@@ -1,26 +1,60 @@
 import crypto from 'node:crypto';
-import { FREE_MONTHLY_AI_ACTIONS } from '../src/lib/eyra-usage-policy.mjs';
+import { MONTHLY_AI_ACTIONS, freePoolActions } from '../src/lib/eyra-usage-policy.mjs';
 import { billingActive, serverHeaders } from './eyra-auth-boundary.mjs';
 
-const PLAN_LIMITS = { free: FREE_MONTHLY_AI_ACTIONS, pro: null, founder: null, institution: null };
+const unavailable = () => Object.assign(new Error('EYRA usage reservation is unavailable.'), { code: 'USAGE_CONTROLS_UNAVAILABLE' });
+
+// The shared pool matters once AI is paid for: when plans are on sale, or when
+// the owner sets the pool explicitly.
+const freePoolActive = () => billingActive() || Boolean(process.env.EYRA_FREE_POOL_ACTIONS?.trim());
+
+/**
+ * Counts every account's actions this month. Concurrent requests can overshoot
+ * the pool by the few that were already in flight; the per-account limit in
+ * reserve_eyra_usage stays exact.
+ */
+async function freePoolExhausted(identity, usage) {
+  let result;
+  try {
+    result = await fetch(
+      `${identity.supabaseUrl}/rest/v1/eyra_usage_actions?usage_month=eq.${encodeURIComponent(usage.month)}&select=action_id`,
+      {
+        method: 'HEAD',
+        headers: { ...serverHeaders(identity.serverKey), prefer: 'count=exact', range: '0-0' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+  } catch {
+    throw unavailable();
+  }
+  const total = /\/(\d+)$/.exec(result.headers.get('content-range') || '')?.[1];
+  // PostgREST answers 416 for a range on an empty table but still reports the total.
+  if ((!result.ok && result.status !== 416) || total === undefined) throw unavailable();
+  return Number(total) >= freePoolActions(process.env);
+}
 
 /** Fail-closed monthly usage reservation; refunds only occur when no write was attempted. */
 export function usageState(identity) {
   const month = new Date().toISOString().slice(0, 7);
   const billingEnabled = billingActive();
   const plan = billingEnabled && typeof identity.entitlement?.plan === 'string'
-    && Object.hasOwn(PLAN_LIMITS, identity.entitlement.plan)
+    && Object.hasOwn(MONTHLY_AI_ACTIONS, identity.entitlement.plan)
     ? identity.entitlement.plan
     : 'free';
   return {
     month,
     plan,
     used: 0,
-    limit: PLAN_LIMITS[plan],
+    limit: MONTHLY_AI_ACTIONS[plan],
   };
 }
 
 export async function reserveUsage(identity, usage) {
+  if (usage.plan === 'free' && freePoolActive() && await freePoolExhausted(identity, usage)) {
+    return { allowed: false, poolExhausted: true, used: usage.used, actionId: null,
+      serverKey: identity.serverKey, supabaseUrl: identity.supabaseUrl };
+  }
   const actionId = crypto.randomUUID();
   let result;
   try {
@@ -39,9 +73,9 @@ export async function reserveUsage(identity, usage) {
       },
     );
   } catch {
-    throw Object.assign(new Error('EYRA usage reservation is unavailable.'), { code: 'USAGE_CONTROLS_UNAVAILABLE' });
+    throw unavailable();
   }
-  if (!result.ok) throw Object.assign(new Error('EYRA usage reservation is unavailable.'), { code: 'USAGE_CONTROLS_UNAVAILABLE' });
+  if (!result.ok) throw unavailable();
 
   const payload = await result.json().catch(() => null);
   const reservation = Array.isArray(payload) && payload.length === 1 ? payload[0]
@@ -49,7 +83,7 @@ export async function reserveUsage(identity, usage) {
   const used = reservation?.used;
   if (typeof reservation?.allowed !== 'boolean' || typeof used !== 'number'
     || !Number.isSafeInteger(used) || used < 0
-    || (reservation.allowed && (used === 0 || (usage.limit !== null && used > usage.limit)))) {
+    || (reservation.allowed && (used === 0 || used > usage.limit))) {
     throw Object.assign(new Error('EYRA usage reservation returned invalid data.'), { code: 'USAGE_CONTROLS_UNAVAILABLE' });
   }
   return {

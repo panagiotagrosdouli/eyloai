@@ -2,6 +2,7 @@ import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 import { billingMode } from '../server/billing-activation.mjs';
 import crypto from 'node:crypto';
+import { MONTHLY_AI_ACTIONS } from '../src/lib/eyra-usage-policy.mjs';
 import { subscriptionControls, requireStripeRedirect } from '../src/lib/billing-contract.mjs';
 
 const STRIPE_API_VERSION = '2026-06-24.dahlia';
@@ -9,10 +10,10 @@ const CHECKOUT_INTEGRATION_IDENTIFIER = 'eylo_checkout_tkqrmxva';
 
 const USER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PLANS = {
-  free: { rank: 0, monthly_ai_actions: 5, project_limit: 1 },
-  pro: { rank: 1, monthly_ai_actions: null, project_limit: null },
-  founder: { rank: 2, monthly_ai_actions: null, project_limit: null },
-  institution: { rank: 3, monthly_ai_actions: null, project_limit: null },
+  free: { rank: 0, monthly_ai_actions: MONTHLY_AI_ACTIONS.free, project_limit: 1 },
+  pro: { rank: 1, monthly_ai_actions: MONTHLY_AI_ACTIONS.pro, project_limit: null },
+  founder: { rank: 2, monthly_ai_actions: MONTHLY_AI_ACTIONS.founder, project_limit: null },
+  institution: { rank: 3, monthly_ai_actions: MONTHLY_AI_ACTIONS.institution, project_limit: null },
 };
 
 function supabaseServerKey() {

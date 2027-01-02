@@ -2,6 +2,7 @@ import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 import { billingActive, serverHeaders, authenticate } from '../server/eyra-auth-boundary.mjs';
 import { usageState, reserveUsage, releaseUsage } from '../server/eyra-usage-boundary.mjs';
+import { usageLimitMessage } from '../src/lib/eyra-usage-policy.mjs';
 import { eyraResponseLanguageInstruction } from '../server/eyra-language-policy.mjs';
 import { currentUserRequest } from '../server/eyra-turn-authorization.mjs';
 import { PROJECT_TOOLS, fromProviderToolName, toProviderTools } from '../server/eyra-tool-registry.mjs';
@@ -242,9 +243,7 @@ export default async function handler(request, response) {
     reservation = await reserveUsage(identity, usage);
     if (!reservation.allowed) {
       return response.status(429).json({
-        error: billingActive()
-          ? `The free plan includes ${usage.limit} EYRA AI actions per month. Upgrade to continue.`
-          : `You have used your ${usage.limit} EYRA answers for this month. They start again on the 1st.`,
+        error: usageLimitMessage({ ...usage, poolExhausted: reservation.poolExhausted, billing: billingActive() }),
         code: 'PLAN_LIMIT_REACHED',
         plan: usage.plan,
         usage: { used: reservation.used, limit: usage.limit, month: usage.month },
