@@ -40,6 +40,7 @@
 }
 
 .eylo-company > header nav a,
+.eylo-company > header > div > a,
 .premium-landing > header nav a,
 .eylo-company > header .company-theme-toggle {
   color: #dceaf7;
