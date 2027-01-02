@@ -1,4 +1,5 @@
 import { apiUrl } from './api-url.js';
+import { englishTopic } from './eyra-retrieval-plan.mjs';
 import { classifyRemotiveLocation, filterCareerItemsByRegion, normalizeRemotiveItem, parseRemotiveSnapshot, remotiveSnapshotAgeHours } from './remotive-feed.mjs';
 const REMOTIVE_SNAPSHOT_URL = 'https://raw.githubusercontent.com/panagiotagrosdouli/eyloai/career-feed/remotive-jobs.json';
 function requestSignal(signal) {
@@ -222,6 +223,26 @@ export function filterCareerListings(items, query) {
     const totalMatches = terms.filter(term => termMatches(searchable, term)).length;
     return metadataMatches >= requiredMatches || totalMatches >= requiredMatches;
   });
+}
+
+/** Listings are in English, so a Greek search is matched by its English words. */
+export function careerSearchQuery(query) {
+  const clean = String(query || '').trim().slice(0, 180);
+  const folded = clean.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  // "διδακτορικό" names the kind of role, not a research topic.
+  const role = /μεταδιδακτορ|metadidaktor/.test(folded) ? 'postdoctoral' : /διδακτορ|didaktor/.test(folded) ? 'phd' : '';
+  const rest = folded.replace(/\S*(?:διδακτορ|didaktor)\S*|(?:^|\s)(?:θεση|θεσεις|εργασια|εργασιας|δουλεια|δουλειες)(?=\s|$)/g, ' ').trim();
+  const topic = rest ? englishTopic(rest) : '';
+  if (topic) return [role, topic].filter(Boolean).join(' ');
+  return role ? [role, /\p{Script=Greek}/u.test(rest) ? '' : rest].filter(Boolean).join(' ') : clean;
+}
+
+/** When nothing matches every word, the listings that share most of them. */
+export function relatedCareerListings(items, query, limit = 12) {
+  const terms = searchTerms(query);
+  if (terms.length < 2) return [];
+  return deduplicateCareerItems(items).map(item => ({ item, score: terms.filter(term => termMatches(item.title, term)).length * 2 + terms.filter(term => termMatches(item.description, term)).length }))
+    .filter(({ score }) => score > 1).sort((a, b) => b.score - a.score).slice(0, limit).map(({ item }) => item);
 }
 
 export function broaderCareerSearchTerm(query) {

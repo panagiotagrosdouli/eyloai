@@ -321,7 +321,7 @@ Funding records are retrieved separately from an official source. Do not generat
                         <p className="text-xs text-muted-foreground mb-1">{r.research_areas}</p>
                         <p className="text-[10px] text-muted-foreground">{typeof r.works_count === 'number' ? `${r.works_count} publications` : 'Author of a matching publication'}</p>
                       </div>
-                      <a href={r.profile_url} target="_blank" rel="noopener noreferrer"
+                      <a href={r.profile_url} aria-label={`Open original source: ${r.name}`} target="_blank" rel="noopener noreferrer"
                         className="p-1.5 rounded-lg hover:bg-secondary transition-colors flex-shrink-0">
                         <ExternalLink size={11} className="text-muted-foreground" />
                       </a>

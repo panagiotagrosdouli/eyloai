@@ -7,7 +7,7 @@ import { searchOpenAlexAuthors, searchResearchPeopleByPublications } from '@/lib
 import { ArrowRight, Briefcase, ExternalLink, FileText, Loader2, MapPin, Plus, Search, ShieldCheck, Upload, X } from 'lucide-react';
 import { extractCvText } from '@/lib/cv-extraction';
 import { phdSourceLinks } from '@/lib/phd-search-links.mjs';
-import { broaderCareerSearchTerm, combineCareerSearchResults, cvSearchTerms, filterCareerItemsByRegion, loadGeneralCareerListings, rankCareers, searchCareers } from '@/lib/careers-api';
+import { broaderCareerSearchTerm, careerSearchQuery, relatedCareerListings, combineCareerSearchResults, cvSearchTerms, filterCareerItemsByRegion, loadGeneralCareerListings, rankCareers, searchCareers } from '@/lib/careers-api';
 
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
@@ -137,7 +137,8 @@ function OwnedCareers({ user, owner }) {
     : null;
 
   const runSearch = async (term, page = 0) => {
-    const clean = String(term || '').trim();
+    const typed = String(term || '').trim();
+    const clean = careerSearchQuery(typed);
     if (clean.length < 2) {
       setError('Add a research area, skill or role to search.');
       return;
@@ -146,10 +147,10 @@ function OwnedCareers({ user, owner }) {
     const controller = new AbortController();
     activeSearch.current = controller;
     const signal = controller.signal;
-    setQuery(clean);
+    setQuery(typed);
     setSearchedQuery(clean);
     if (!page) { setItems([]); setCountry(''); setHasMore(false); }
-    setParams({ q: clean }, { replace: true });
+    setParams({ q: typed }, { replace: true });
     setLoading(true);
     setError('');
     setSourceNotice('');
@@ -175,6 +176,11 @@ function OwnedCareers({ user, owner }) {
       }
     }
     if (signal.aborted) return;
+    let related = false;
+    if (!page && !results.length) {
+      results = relatedCareerListings([...(research?.items || []), ...(general?.items || [])], clean);
+      related = results.length > 0;
+    }
     setItems(previous => page ? combineCareerSearchResults(previous, results, clean) : results);
     if (!page) setSourceQuery(broadenedTerm || clean);
     setResultPage(page);
@@ -184,6 +190,7 @@ function OwnedCareers({ user, owner }) {
     setRemotiveSnapshotAt(general?.remotive_snapshot_retrieved_at || '');
     const unavailableSources = [];
     const notices = [];
+    if (related) notices.push(`No listing matches every word of “${clean}”. These share part of it.`);
     if (broadenedTerm) notices.push(`EURAXESS used a broader source search for “${broadenedTerm}”; role and topic terms are matched locally.`);
     if (initialResearchResult.status === 'rejected') unavailableSources.push('EURAXESS');
     if (generalResult.status === 'rejected') unavailableSources.push('general listings');

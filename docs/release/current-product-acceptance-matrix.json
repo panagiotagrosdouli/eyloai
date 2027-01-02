@@ -33,6 +33,7 @@
     "/challenges",
     "/collaboration/:tool",
     "/cv-builder",
+    "/documents",
     "/documents/:id",
     "/documents/new",
     "/dreamteam",
@@ -89,6 +90,7 @@
     "/settings",
     "/shared",
     "/shared/:id",
+    "/study",
     "/study-planner",
     "/tasks",
     "/time-tracker",
@@ -2224,6 +2226,13 @@
       "purpose": "Contact surface"
     },
     {
+      "path": "/documents",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Opens the document editor",
+      "target": "/documents/new"
+    },
+    {
       "path": "/dreamteam",
       "source": "src/App.jsx",
       "kind": "redirect",
@@ -2378,6 +2387,13 @@
       "source": "src/pages/GettingStarted.jsx",
       "kind": "platform",
       "purpose": "Getting started"
+    },
+    {
+      "path": "/study",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Opens the study planner",
+      "target": "/study-planner"
     },
     {
       "path": "/tasks",

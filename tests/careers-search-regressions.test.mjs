@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterCareerListings, combineCareerSearchResults } from '../src/lib/careers-api.js';
+import { careerSearchQuery, filterCareerListings, combineCareerSearchResults, relatedCareerListings } from '../src/lib/careers-api.js';
 
 test('doctoral role abbreviations and punctuation match without admitting unrelated disciplines', () => {
   const items = [
@@ -32,4 +32,17 @@ test('research assistant queries retain the research concept rather than filling
   const research = { title: 'Research assistant', description: 'Laboratory experiments' };
   const sales = { title: 'Sales assistant', description: 'Retail customer service' };
   assert.deepEqual(filterCareerListings([research, sales], 'research assistant'), [research]);
+});
+
+test('Greek job searches are matched by their English words', () => {
+  assert.equal(careerSearchQuery('διδακτορικό ρομποτική'), 'phd robotics');
+  assert.equal(careerSearchQuery('θέση μεταδιδακτορικού στην κλιματική αλλαγή'), 'postdoctoral climate change');
+  assert.equal(careerSearchQuery('διδακτορικά'), 'phd');
+  assert.equal(careerSearchQuery('PhD robotics'), 'PhD robotics');
+});
+
+test('the closest listings are offered, in order, when none matches every word', () => {
+  const items = [{ id: '1', title: 'PhD in chemistry' }, { id: '2', title: 'Chef' }, { id: '3', title: 'Robotics engineer', description: 'robotics' }];
+  assert.deepEqual(relatedCareerListings(items, 'PhD robotics').map(item => item.id), ['3', '1']);
+  assert.deepEqual(relatedCareerListings(items, 'robotics'), []);
 });

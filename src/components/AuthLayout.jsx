@@ -4,7 +4,7 @@ import "@/pages/landing.css";
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import EvidenceConvergence from "@/components/marketing/EvidenceConvergence";
+import SourceThread from "@/components/marketing/SourceThread";
 import "./auth-stage.css";
 import BrandLogo from "@/components/brand/BrandLogo";
 import ProductIdentityRail from "@/components/marketing/ProductIdentityRail";
@@ -22,7 +22,7 @@ export default function AuthLayout({
         <aside className="auth-stage-aside" aria-label="About EYLO">
           <h2>Your research keeps its thread.</h2>
           <p>Explore evidence, organize your work and return to your research context.</p>
-          <EvidenceConvergence
+          <SourceThread
             label="Five scholarly indexes feed EYRA, which leads to your project"
             project="Your project"
             caption="Discovery searches public scholarly indexes. EYRA helps you reason about what you keep."

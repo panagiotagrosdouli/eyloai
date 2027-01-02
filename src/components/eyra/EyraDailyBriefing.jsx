@@ -91,11 +91,11 @@ Sound like a trusted co-founder. Be direct and specific. No fluff.`,
             className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground transition-colors" title="Refresh">
             {loading ? <Loader2 size={12} className="animate-spin text-primary" /> : <RefreshCw size={12} />}
           </button>
-          <button onClick={() => setExpanded(!expanded)}
+          <button type="button" aria-label={expanded ? 'Show less' : 'Show more'} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
             className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground transition-colors">
             {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
-          <button onClick={() => setDismissed(true)}
+          <button type="button" aria-label="Dismiss" onClick={() => setDismissed(true)}
             className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground transition-colors">
             <X size={12} />
           </button>

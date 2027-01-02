@@ -1,16 +1,14 @@
-/* The orb artwork sits on a white square; show only the sphere. */
-.convergence image { clip-path: circle(44% at 50% 50%); }
-.convergence { min-width: 0; margin: 0; }
-.convergence svg { width: 100%; height: auto; }
-.convergence text { fill: #dbe6ff; font-size: 19px; font-weight: 500; }
-.convergence .convergence-project { fill: #fff; font-weight: 700; }
-.convergence path { fill: none; stroke: url(#thread); stroke-width: 2.5; stroke-dasharray: 1; animation: draw-thread 1.1s ease-out both; }
-.convergence .convergence-light { stroke: #d9f1ff; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: .05 .95; stroke-dashoffset: 1.05; opacity: 0; animation: convergence-light 3.5s linear infinite; }
-.convergence rect { fill: #132752; stroke: #8b6cff; }
-.convergence-halo { fill: #8b6cff22; }
-.convergence figcaption { max-width: 34rem; margin-top: 1rem; color: #b4c4e4; font-size: .875rem; line-height: 1.6; }
-@keyframes draw-thread { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-/* Light travels each line in turn, through EYRA and on to the project. */
-@keyframes convergence-light { 0% { stroke-dashoffset: 1.05; opacity: 1; } 50% { stroke-dashoffset: .05; opacity: 1; } 51%, 100% { stroke-dashoffset: .05; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .convergence path, .convergence .convergence-light { animation: none; } }
-.convergence { direction: ltr; }
+.convergence { position: relative; width: 100%; max-width: 47.5rem; aspect-ratio: 760 / 720; margin: 0; }
+.convergence > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.convergence path { fill: none; stroke: url(#thread); stroke-width: 1.3; opacity: .7; }
+.convergence path.convergence-light { stroke: #9fe3ff; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: .12 1; stroke-dashoffset: .12; opacity: 1; animation: thread-light 4.5s linear infinite; }
+.convergence text { fill: #b4c4e4; font: 500 17px Inter, sans-serif; }
+/* The selected EYRA lockup, unchanged, on its white plate. */
+.convergence-mark { position: absolute; z-index: 1; left: -4%; top: 47.2%; width: 54%; padding: 4% 3.5%; border-radius: 1.1rem; background: #fff; box-shadow: 0 0 6rem #6a5cff73; transform: translateY(-50%); }
+.convergence-mark img { display: block; width: 100%; height: auto; }
+/* From the mark to the line of the next section, whatever the window width. */
+.convergence-out { position: absolute; bottom: 0; left: calc(var(--landing-gutter) + 1.5px); width: calc(var(--scene) * .23); height: calc(var(--scene) * .5); overflow: visible; }
+.convergence-out path { fill: none; stroke: #24aaf3; stroke-width: 3; vector-effect: non-scaling-stroke; }
+@keyframes thread-light { to { stroke-dashoffset: -1; } }
+@media (max-width: 47.99rem) { .convergence { aspect-ratio: 760 / 620; } .convergence text { display: none; } .convergence > svg { left: 20%; } .convergence-mark { left: 0; width: 66%; } .convergence-out { width: calc(var(--scene) * .33); height: calc(var(--scene) * .42); } }
+@media (prefers-reduced-motion: reduce) { .convergence path.convergence-light { animation: none; stroke-dasharray: none; } }

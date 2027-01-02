@@ -93,3 +93,12 @@ export function isSafeEyraSourceUrl(input) {
     return false;
   }
 }
+
+/** For display only: [P1] and [P1, P2] open the record they cite. The stored answer keeps plain IDs. */
+export function linkEyraCitations(text, sources) {
+  const urls = new Map((Array.isArray(sources) ? sources : []).filter(source => isSafeEyraSourceUrl(source?.url)).map(source => [source.id, source.url]));
+  return String(text || '').replace(/\[([PRIF]\d{1,2}(?:\s*,\s*[PRIF]\d{1,2})*)\](?!\()/g, (whole, ids) => {
+    const parts = ids.split(/\s*,\s*/);
+    return parts.every(id => urls.has(id)) ? parts.map(id => `[\\[${id}\\]](<${urls.get(id)}>)`).join(' ') : whole;
+  });
+}

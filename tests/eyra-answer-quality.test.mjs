@@ -24,7 +24,7 @@ test('the interface language is a fallback, not an order that overrides a Greek 
 test('EYRA tables render as tables in the conversation', () => {
   const html = renderToStaticMarkup(createElement(ReactMarkdown, { remarkPlugins: [remarkGfm] }, '| Κενό | Πηγή |\n|---|---|\n| Μεταφορά | P1 |'));
   assert.match(html, /<table>[\s\S]*<td>Μεταφορά<\/td>/);
-  assert.match(read('src/components/eyra/EyraConversationTimeline.jsx'), /<ReactMarkdown remarkPlugins=\{\[remarkGfm\]\}>/);
+  assert.match(read('src/components/eyra/EyraConversationTimeline.jsx'), /<ReactMarkdown remarkPlugins=\{\[remarkGfm\]\}[^\n]*linkEyraCitations\(msg\.content, msg\.sources\)/);
 });
 
 test('EU timestamps are shown as dates and other deadlines are unchanged', () => {

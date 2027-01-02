@@ -21,7 +21,7 @@ await withEylo('import', async ({ host, signIn }) => {
     await card.getByRole('button', { name: el ? 'Προσθήκη ετικέτας' : 'Add tag' }).click();
     await card.getByRole('textbox').fill('thesis');
     await card.getByRole('textbox').press('Enter');
-    await page.getByLabel('Filter by tag').selectOption('thesis');
+    await page.getByLabel(el ? 'Φίλτρο ετικέτας' : 'Filter by tag').selectOption('thesis');
     await page.locator('.premium-publication-card').filter({ hasText: 'Second study' }).waitFor({ state: 'detached' });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'No horizontal overflow');
 

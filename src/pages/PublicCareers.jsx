@@ -3,6 +3,8 @@ import '@/pages/landing.css';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import BrandLogo from '@/components/brand/BrandLogo';
+import LanguageSelect from '@/components/marketing/LanguageSelect';
+import ThemeToggle from '@/components/marketing/ThemeToggle';
 import { PublicCareerSearch } from './Careers';
 
 export default function PublicCareers() {
@@ -17,6 +19,7 @@ export default function PublicCareers() {
           <nav aria-label="Public navigation" className="flex flex-wrap items-center justify-end gap-3 text-sm font-medium">
             <Link to="/discover" className="hidden text-[var(--company-muted)] hover:underline sm:inline">Research discovery</Link>
             <Link to="/find-researchers" className="hidden text-[var(--company-muted)] hover:underline sm:inline">Researchers</Link>
+            <LanguageSelect className="is-compact" /><ThemeToggle />
             <Link to="/login?from=%2Fcareers" className="inline-flex min-h-11 items-center rounded-xl company-primary px-4 py-2.5 font-semibold text-white">Log in</Link>
           </nav>
         </div>

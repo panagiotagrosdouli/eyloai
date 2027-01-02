@@ -395,10 +395,7 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 
 .a11y-large-text { font-size: 112.5%; }
 .a11y-high-contrast :where(.text-muted-foreground) { opacity: 1; }
-.a11y-comfort body { filter: saturate(0.84); }
 .a11y-comfort .card-glow, .a11y-comfort .eylo-glass-panel { box-shadow: none; }
-.a11y-focus .eylo-command-deck::before, .a11y-focus .eyra-neural-shell::before { display: none; }
-.a11y-reading main :where(p, li) { line-height: 1.78; }
 .a11y-reading main :where(article, section) { text-wrap: pretty; }
 
 @layer components {
@@ -963,8 +960,7 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
     radial-gradient(circle at 50% 12%, hsl(var(--primary) / .12), transparent 34%),
     hsl(var(--background));
 }
-.eylo-recovery-shell > div,
-.eylo-recovery-shell > section {
+.eylo-recovery-shell > div {
   border-color: hsl(var(--border) / .8);
   box-shadow: 0 24px 70px -44px hsl(var(--foreground) / .45);
 }

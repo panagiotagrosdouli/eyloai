@@ -183,6 +183,8 @@ const AuthenticatedApp = () => {
           <Route path="/learn" element={<Learn />} />
           <Route path="/life" element={<Life />} />
           <Route path="/tasks" element={<Navigate to="/life" replace />} />
+          <Route path="/documents" element={<Navigate to="/documents/new" replace />} />
+          <Route path="/study" element={<Navigate to="/study-planner" replace />} />
           <Route path="/eyra" element={<Navigate to="/home?eyra=open" replace />} />
           <Route path="/life/goals" element={<LifeGoals />} />
           <Route path="/study-planner" element={<StudyPlanner />} />

@@ -434,6 +434,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
         preferences.data_personalization ? workspaceContext : '',
         controller.signal,
       );
+      evidence = { ...evidence, greek: /\p{Script=Greek}/u.test(content) };
       controller.signal.throwIfAborted();
       setLoadingStage('reasoning');
       const language = LANGUAGE_NAMES[preferences.language] || 'the language used by the user';

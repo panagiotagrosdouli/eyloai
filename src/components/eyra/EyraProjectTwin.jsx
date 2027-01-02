@@ -337,7 +337,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
                       <p className="text-[10px] text-muted-foreground mt-0.5">{p.relevance}</p>
                       {p.publication_status && <p className="text-[10px] text-muted-foreground">Publication status/type: {p.publication_status}</p>}
                     </div>
-                    {safeSourceUrl(p.url) && <a href={safeSourceUrl(p.url)} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
+                    {safeSourceUrl(p.url) && <a href={safeSourceUrl(p.url)} aria-label={`Open original source: ${p.title}`} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
                   </div>
                 ))}
               </div>
@@ -360,7 +360,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
                       <p className="text-xs font-semibold text-foreground">{r.profile}</p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">{r.why}</p>
                     </div>
-                    {safeSourceUrl(r.url) && <a href={safeSourceUrl(r.url)} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
+                    {safeSourceUrl(r.url) && <a href={safeSourceUrl(r.url)} aria-label={`Open original source: ${r.name}`} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
                   </div>
                 ))}
               </div>
@@ -387,7 +387,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`text-[10px] font-semibold ${urgencyColor[o.urgency] || 'text-muted-foreground'}`}>{o.urgency}</span>
-                      {safeSourceUrl(o.url) && <a href={safeSourceUrl(o.url)} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
+                      {safeSourceUrl(o.url) && <a href={safeSourceUrl(o.url)} aria-label={`Open original source: ${o.title}`} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
                     </div>
                   </div>
                 ))}

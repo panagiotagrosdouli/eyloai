@@ -766,10 +766,16 @@ function normalizeRankingProfile(query, options = {}) {
   };
 }
 
+// Some indexes send "&amp;" or "<i>" inside titles and abstracts.
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const readable = value => typeof value === 'string' && /&(?:#\d{1,6}|[a-z]{2,4});|<\/?(?:i|b|em|strong|sub|sup|p|jats:[a-z-]+)\b/i.test(value)
+  ? value.replace(/<\/?(?:i|b|em|strong|sub|sup|p|jats:[a-z-]+)\b[^>]*>/gi, '').replace(/&(?:#(\d{1,6})|(amp|lt|gt|quot|apos|nbsp));/gi, (whole, code, name) => name ? ENTITIES[name.toLowerCase()] : Number(code) > 31 && Number(code) <= 0x10ffff ? String.fromCodePoint(Number(code)) : ' ') : value;
+
 export function rankPaperRecords(records, query, options = {}) {
   const profile = normalizeRankingProfile(query, options);
   const currentYear = new Date().getFullYear();
   const eligibleRecords = (records || []).flat().filter(Boolean)
+    .map(paper => ({ ...paper, title: readable(paper.title), summary: readable(paper.summary) }))
     .filter(isScholarlyWorkRecord)
     // Provider metadata can contain malformed or future publication years.
     // Keep undated records visible, but never present an invalid future year as established research.
