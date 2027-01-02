@@ -71,7 +71,7 @@ export default function PublicPlans({ standalone = false }) {
               </ul>
               <Link
                 to={plan.key === "free" ? "/register" : "/contact"}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--company-border)] px-4 text-center text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 hover:bg-[var(--company-soft)]"
+                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-center text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${plan.key === "free" || plan.featured ? "company-primary" : "border border-[var(--company-border)] hover:bg-[var(--company-soft)]"}`}
               >
                 {plan.key === "free" ? "Start free" : `Ask about ${plan.name}`}
                 <ArrowRight size={15} aria-hidden="true" />
