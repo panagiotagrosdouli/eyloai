@@ -119,10 +119,10 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
           }}>
         <Dialog.Title className="sr-only">EYLO command center</Dialog.Title>
         <Dialog.Description className="sr-only">Search tools and workspace destinations. Use the up and down arrow keys to select a result, Enter to open it, or Escape to close.</Dialog.Description>
-        <Command label="EYLO command center" loop shouldFilter filter={scoreNavigationSearch} className="flex min-h-0 flex-col">
+        <Command label="EYLO command center" loop shouldFilter filter={scoreNavigationSearch} className="pointer-events-none flex min-h-0 flex-col sm:pointer-events-auto">
           <div className="flex shrink-0 items-center gap-3 border-b border-border px-3 sm:px-4">
             <Search size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <CommandInput ref={inputRef} value={query} onValueChange={value => { setQuery(value); universalSearch.setQuery(value); }} placeholder="Search anything or jump to…" className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
+            <CommandInput ref={inputRef} value={query} onValueChange={value => { setQuery(value); universalSearch.setQuery(value); }} placeholder="Search anything or jump to…" className="pointer-events-auto h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
             <Dialog.Close type="button" aria-label="Close command center" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={15} aria-hidden="true" /></Dialog.Close>
           </div>
           <CommandList className="pointer-events-none min-h-0 flex-1 overflow-y-auto overscroll-contain max-h-none p-2 sm:pointer-events-auto [&_[cmdk-list-sizer]]:pointer-events-none">
