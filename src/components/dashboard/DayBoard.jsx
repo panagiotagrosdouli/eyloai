@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { getPreferenceLocale } from '@/lib/preferences';
 import { searchOpenAlexWorks } from '@/lib/eyra-api';
 import { buildDay, projectSearchTerms, recentSince } from '@/lib/home/day-board.mjs';
 import LibrarySaveAction from '@/components/discovery/LibrarySaveAction';
 import { PaperInstitution } from '@/components/discovery/ResearchPhotos';
 
-const dayName = new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'short' });
+const dayName = { format: date => new Intl.DateTimeFormat(getPreferenceLocale(), { weekday: 'long', day: 'numeric', month: 'short' }).format(date) };
 const whenText = row => (row.when === 'today' ? ['Today', row.time] : [`${row.when === 'late' ? 'Late since ' : ''}${dayName.format(new Date(`${row.day}T12:00:00`))}`, row.time]).filter(Boolean).join(', ');
 
 /** Published in the last weeks and matching the current project's own question. */

@@ -17,6 +17,7 @@ import EvidenceThreadBar from '@/components/layout/EvidenceThreadBar';
 import BrandLogo from '@/components/brand/BrandLogo';
 import NotificationsBell from '@/components/monitoring/NotificationsBell';
 import ServiceStatus from '@/components/system/ServiceStatus';
+import LanguageSelect from '@/components/marketing/LanguageSelect';
 import ThemeToggle from '@/components/marketing/ThemeToggle';
 import { useCapabilities } from '@/lib/capabilities';
 import { trackActivatedReturn } from '@/lib/product-analytics';
@@ -286,6 +287,7 @@ export default function AppLayout() {
           </nav>
           <div className="ml-auto hidden shrink-0 items-center gap-1 md:flex xl:gap-2">
             <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="premium-global-search hidden min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:inline-flex"><Search size={17} aria-hidden="true" /><span className="premium-search-label">Search anything</span><kbd className="premium-search-key" aria-hidden="true">⌘/Ctrl K</kbd></button>
+            <LanguageSelect className="is-compact" />
             <ThemeToggle variant="workspace" />
             <NotificationsBell />
             <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}
@@ -320,7 +322,7 @@ export default function AppLayout() {
                 })}
               </ul>
               <button type="button" onClick={() => setCommandOpen(true)} aria-haspopup="dialog" className="mt-2 flex min-h-14 w-full items-center gap-4 rounded-xl border border-border bg-card px-4 text-lg font-semibold text-foreground"><Search size={24} aria-hidden="true" />{t('Search everything')}</button>
-              <div className="my-4 flex items-center justify-end gap-3"><ThemeToggle variant="workspace" /><ServiceStatus /></div>
+              <div className="my-4 flex flex-wrap items-center justify-end gap-3"><LanguageSelect /><ThemeToggle variant="workspace" /><ServiceStatus /></div>
               <button type="button" onClick={handleSignOut} disabled={signingOut}
                 className="flex min-h-14 w-full items-center justify-center gap-3 rounded-xl border border-border text-lg font-semibold text-foreground disabled:opacity-50">
                 <LogOut size={22} aria-hidden="true" />{t(signingOut ? 'Signing out…' : 'Sign out')}

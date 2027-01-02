@@ -85,7 +85,7 @@ function Scoped({ paper, ownerId }) {
 
   const renderPaper = item => <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
     <div className="min-w-0 flex-1 basis-56">
-      <a href={item.url} target="_blank" rel="noopener noreferrer" className="break-words text-sm font-semibold hover:underline">{item.title}<ArrowUpRight size={13} className="ml-1 inline" aria-hidden="true" /><span className="sr-only"> {copy.newTab}</span></a>
+      <a translate="no" href={item.url} target="_blank" rel="noopener noreferrer" className="break-words text-sm font-semibold hover:underline">{item.title}<ArrowUpRight size={13} className="ml-1 inline" aria-hidden="true" /><span className="sr-only"> {copy.newTab}</span></a>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.authors}{(item.author_ids?.length || 0) > 4 ? ' et al.' : ''}. {item.year || copy.noYear}. {item.source}. {copy.cited(item.cited_by_count.toLocaleString(numberLocale))}.</p>
       {item.is_retracted && <p className="mt-1 text-xs font-semibold text-destructive">{copy.retracted}</p>}
     </div>

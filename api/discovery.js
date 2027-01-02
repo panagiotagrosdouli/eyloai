@@ -1,3 +1,4 @@
+import { authorSearchParams } from '../src/lib/author-name-search.mjs';
 import { buildScholarlyQuery } from '../src/lib/scholarly-query.mjs';
 import { applyCors } from '../src/lib/api-cors.mjs';
 import { fetchWithScholarlyBackoff } from '../src/lib/scholarly-provider-backoff.mjs';
@@ -135,12 +136,11 @@ function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', 
 
   if (provider === 'openalex_authors') {
     const params = new URLSearchParams({
-      search: query,
+      ...authorSearchParams(query, country),
       per_page: String(limit),
       page: String(page),
       sort: 'relevance_score:desc',
     });
-    if (country) params.set('filter', `last_known_institutions.country_code:${country}`);
     authorizeOpenAlex(params);
     return `https://api.openalex.org/authors?${params}`;
   }

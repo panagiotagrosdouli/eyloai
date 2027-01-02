@@ -97,7 +97,7 @@ function Owned({ ownerId }) {
     {error && <p role="alert" className="mt-6 max-w-3xl rounded-lg border border-border bg-card p-4 text-sm">{error}</p>}
 
     {result && <section aria-labelledby="stance-result" className="mt-10">
-      <h2 id="stance-result" className="max-w-3xl break-words text-2xl font-semibold leading-8">{result.claim}</h2>
+      <h2 id="stance-result" translate="no" className="max-w-3xl break-words text-2xl font-semibold leading-8">{result.claim}</h2>
       <p className="mt-3 text-lg leading-7">{fill(copy.summary, counts)}</p>
       <div aria-hidden="true" className="mt-4 flex h-4 max-w-3xl gap-0.5 overflow-hidden rounded-full">{STANCES.filter(stance => counts[stance]).map(stance => <span key={stance} className={BAR[stance]} style={{ flexGrow: counts[stance] }} />)}</div>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">{STANCES.map(stance => <li key={stance} className="flex items-center gap-2"><span aria-hidden="true" className={`h-3 w-3 rounded-sm ${BAR[stance]}`} />{copy[stance]}: <strong className="tabular-nums">{counts[stance]}</strong></li>)}</ul>
@@ -108,11 +108,11 @@ function Owned({ ownerId }) {
         <h3 id={`stance-${stance}`} className="mb-2 flex items-center gap-2 text-lg font-semibold"><span aria-hidden="true" className={`h-3 w-3 rounded-sm ${BAR[stance]}`} />{copy[stance]} ({items.length})</h3>
         <ul className="divide-y divide-border border-y border-border">{items.map(item => { const key = item.paper.id || item.paper.doi || item.paper.title; return <li key={key} className="grid gap-3 py-5 md:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0">
-            {isSafeLiteratureSourceUrl(item.paper.url) ? <a href={item.paper.url} target="_blank" rel="noopener noreferrer" className="break-words font-semibold leading-6 hover:underline">{item.paper.title}<ArrowUpRight size={14} className="ml-1 inline" aria-hidden="true" /><span className="sr-only"> ({copy.opens})</span></a> : <p className="break-words font-semibold leading-6">{item.paper.title}</p>}
+            {isSafeLiteratureSourceUrl(item.paper.url) ? <a translate="no" href={item.paper.url} target="_blank" rel="noopener noreferrer" className="break-words font-semibold leading-6 hover:underline">{item.paper.title}<ArrowUpRight size={14} className="ml-1 inline" aria-hidden="true" /><span className="sr-only"> ({copy.opens})</span></a> : <p className="break-words font-semibold leading-6">{item.paper.title}</p>}
             <p className="mt-1 text-sm text-muted-foreground">{[item.paper.authors, item.paper.year, item.paper.source].filter(Boolean).join('. ')}</p>
             {item.retracted && <p className="mt-2 text-sm font-semibold text-destructive">{copy.retracted}. {copy.retractedNote}</p>}
-            {item.quote && <blockquote className="mt-2 flex gap-2 break-words rounded-lg bg-secondary/50 px-3 py-2 text-sm leading-6"><Quote size={14} className="mt-1 shrink-0 text-muted-foreground" aria-hidden="true" />{item.quote}</blockquote>}
-            {item.reason && <p className="mt-2 text-sm leading-6 text-muted-foreground">EYRA: {item.reason}</p>}
+            {item.quote && <blockquote translate="no" className="mt-2 flex gap-2 break-words rounded-lg bg-secondary/50 px-3 py-2 text-sm leading-6"><Quote size={14} className="mt-1 shrink-0 text-muted-foreground" aria-hidden="true" />{item.quote}</blockquote>}
+            {item.reason && <p translate="no" className="mt-2 text-sm leading-6 text-muted-foreground">EYRA: {item.reason}</p>}
             {item.unproven && <p className="mt-2 text-sm leading-6 text-muted-foreground">{copy.unproven}</p>}
           </div>
           {source === 'search' && <button type="button" disabled={['saving', 'saved'].includes(saves[key])} onClick={() => void save(item.paper, key)} className={`${button} self-start justify-self-start`}>{saves[key] === 'saved' && <Check size={16} aria-hidden="true" />}{copy[saves[key]] || copy.save}</button>}

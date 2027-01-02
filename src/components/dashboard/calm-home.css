@@ -32,7 +32,7 @@
 .home-stage .calm-note { flex: 1 1 16rem; color: #b4c4e4; }
 
 /* The owner's work flowing into the project. */
-.flow { min-width: 0; margin: 0; }
+.flow { min-width: 0; margin: 0; direction: ltr; }
 .flow-top { display: grid; grid-template-columns: minmax(0, 1fr) clamp(3.5rem, 9vw, 9rem) 7rem; align-items: center; }
 .flow li { display: flex; align-items: center; }
 .flow li p { font-size: 1.125rem; font-weight: 500; color: #dbe6ff; }
