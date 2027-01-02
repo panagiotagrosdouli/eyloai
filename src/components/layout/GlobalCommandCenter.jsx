@@ -128,22 +128,22 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
           <CommandList className="min-h-0 flex-1 overflow-y-auto overscroll-contain max-h-none p-2">
             <CommandEmpty role="status" aria-live="polite" className="px-3 py-8 text-center text-sm text-muted-foreground">No matching actions.</CommandEmpty>
             {searchActions.length > 0 && (
-              <CommandGroup heading="Search this" className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
+              <CommandGroup heading="Search this" className="pointer-events-none mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
                 {searchActions.map(item => {
                   const Icon = item.icon;
-                  return <CommandItem key={item.label} value={`${item.label} ${query}`} onSelect={() => selectCommand(item)} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground"><Icon size={15} className="text-muted-foreground" aria-hidden="true" />{item.label}<span className="ml-auto max-w-[55%] truncate text-xs text-muted-foreground">{query}</span></CommandItem>;
+                  return <CommandItem key={item.label} value={`${item.label} ${query}`} onSelect={() => selectCommand(item)} className="pointer-events-auto flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground"><Icon size={15} className="text-muted-foreground" aria-hidden="true" />{item.label}<span className="ml-auto max-w-[55%] truncate text-xs text-muted-foreground">{query}</span></CommandItem>;
                 })}
               </CommandGroup>
             )}
-            {savedResults.length > 0 && <CommandGroup heading="Saved records" className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
-              {savedResults.map(item => <CommandItem key={`saved-${item.type}-${item.id}`} value={`${item.label} ${item.searchable || ''}`} onSelect={() => selectCommand(item)} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground"><Search size={15} className="text-muted-foreground" aria-hidden="true" /><span className="flex-1 truncate">{item.label}</span><span className="text-xs text-muted-foreground">{item.type}</span></CommandItem>)}
+            {savedResults.length > 0 && <CommandGroup heading="Saved records" className="pointer-events-none mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
+              {savedResults.map(item => <CommandItem key={`saved-${item.type}-${item.id}`} value={`${item.label} ${item.searchable || ''}`} onSelect={() => selectCommand(item)} className="pointer-events-auto flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground"><Search size={15} className="text-muted-foreground" aria-hidden="true" /><span className="flex-1 truncate">{item.label}</span><span className="text-xs text-muted-foreground">{item.type}</span></CommandItem>)}
             </CommandGroup>}
             {['Navigate', 'Actions', 'Intelligence', ...(query.trim() ? ['Tools'] : [])].map(group => (
-              <CommandGroup key={group} heading={group} className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
+              <CommandGroup key={group} heading={group} className="pointer-events-none mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
                 {availableCommands.filter(item => item.group === group).map(item => {
                   const Icon = item.icon;
                   return (
-                    <CommandItem key={`${item.group}-${item.label}`} value={`${item.label} ${commandKeywords(item)}`} onSelect={() => selectCommand(item)} disabled={item.action === 'eyra' && !aiAvailable} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
+                    <CommandItem key={`${item.group}-${item.label}`} value={`${item.label} ${commandKeywords(item)}`} onSelect={() => selectCommand(item)} disabled={item.action === 'eyra' && !aiAvailable} className="pointer-events-auto flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
                       <Icon size={15} className="text-muted-foreground" aria-hidden="true" />
                       <span className="flex-1">{item.label}</span>
                       {item.action === 'eyra' && !aiAvailable && <span className="text-xs text-muted-foreground">Unavailable</span>}
