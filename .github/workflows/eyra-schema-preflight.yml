@@ -283,6 +283,10 @@ jobs:
             node scripts/integration/test-local-supabase.mjs
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
           echo "PASS: isolated database step completed."
+      - name: Save, reload and isolate every workspace collection
+        run: |
+          set -o pipefail
+          node scripts/integration/test-local-workspace-matrix.mjs 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
       - name: Print sanitized disposable Auth/PostgreSQL failure context
         if: failure()
         shell: bash
