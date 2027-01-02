@@ -21,7 +21,7 @@ const EXAMPLES = [
 ];
 
 const CATEGORY_CONFIG = {
-  top_researchers: { icon: Users, label: 'Real Researchers', color: 'text-amber-400', bg: 'bg-amber-500/10 border-amber-500/20' },
+  top_researchers: { icon: Users, label: 'Researchers', color: 'text-amber-400', bg: 'bg-amber-500/10 border-amber-500/20' },
   leading_institutions: { icon: Building2, label: 'Real Institutions', color: 'text-primary', bg: 'bg-primary/10 border-primary/20' },
   top_papers: { icon: FlaskConical, label: 'Top Papers', color: 'text-green-400', bg: 'bg-green-500/10 border-green-500/20' },
   major_funders: { icon: DollarSign, label: 'Funders & Grants', color: 'text-chart-3', bg: 'bg-chart-3/10 border-chart-3/20' },
@@ -296,7 +296,7 @@ Funding records are retrieved separately from an official source. Do not generat
                 {Object.entries(CATEGORY_CONFIG).map(([key, cfg]) => {
                   const Icon = cfg.icon;
                   return (
-                    <button key={key} onClick={() => setActiveCategory(key)}
+                    <button key={key} type="button" aria-pressed={activeCategory === key} onClick={() => setActiveCategory(key)}
                       className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all border ${
                         activeCategory === key ? `${cfg.bg} ${cfg.color}` : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
                       }`}>

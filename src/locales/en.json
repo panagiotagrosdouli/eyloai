@@ -9153,5 +9153,13 @@
 "Funding Radar and watchlists",
 "You have used your {0} EYRA answers for this month. They start again on the 1st.",
 "The free plan includes {0} EYRA AI actions per month. Upgrade to continue.",
-"Your plan includes {0} EYRA AI actions per month. They start again on the 1st."
+"Your plan includes {0} EYRA AI actions per month. They start again on the 1st.",
+"Few sources answered, so papers may be missing.",
+"did not answer this time",
+"EYRA’s analysis did not finish. The papers below are ready to read.",
+"Funding search did not answer. Please try again in a few minutes.",
+"EYRA checked its claims against the abstracts:",
+"passed. Read the full papers before you rely on them.",
+"EYRA left out",
+"because its sources disagree."
 ]

@@ -47,3 +47,14 @@ test('does not retry after caller aborts', async () => {
   }));
   assert.equal(calls, 1);
 });
+
+test('a shared pool without a key gets bounded retries after a 429, and a long Retry-After is obeyed', async () => {
+  let calls = 0;
+  const waits = [], sleep = async ms => { waits.push(ms); };
+  const busy = headers => ({ retryRateLimit: true, maxAttempts: 3, baseDelayMs: 1100, random: () => 1, sleep, fetchImpl: async () => ++calls < 3 ? new Response('', { status: 429, headers }) : new Response('{}', { status: 200 }) });
+  assert.equal((await fetchWithScholarlyBackoff('https://api.semanticscholar.org/test', {}, busy({}))).status, 200);
+  assert.deepEqual(waits, [1100, 1500]);
+  calls = 0;
+  assert.equal((await fetchWithScholarlyBackoff('https://api.semanticscholar.org/test', {}, busy({ 'retry-after': '60' }))).status, 429);
+  assert.equal(calls, 1);
+});

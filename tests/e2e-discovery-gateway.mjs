@@ -202,7 +202,7 @@ try {
     .getByRole("heading", { name: "Fixture: Sleep and learning", exact: true })
     .waitFor();
   await page.getByText("Conference abstract only", { exact: true }).waitFor();
-  await page.getByText(/through EYLO’s research connection/).waitFor();
+  await page.getByText('Few sources answered, so papers may be missing.').waitFor();
   calls.length = 0;
   const retry = page.getByRole("button", { name: "Retry missing sources", exact: true });
   holdRetry = Promise.withResolvers();

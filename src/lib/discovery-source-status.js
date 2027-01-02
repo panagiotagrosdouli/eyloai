@@ -21,6 +21,12 @@ export function countAvailablePaperIndexes(sourceStatuses = []) {
   return PAPER_INDEX_SOURCE_IDS.filter(id => availableIds.has(id) && !uncertainIds.has(id)).length;
 }
 
+/** The list is representative when most paper indexes answered; one busy index does not change it. */
+export function enoughPaperIndexes(sourceStatuses = []) {
+  const asked = new Set((Array.isArray(sourceStatuses) ? sourceStatuses : []).map(source => source?.id).filter(id => PAPER_INDEX_SOURCE_IDS.includes(id)));
+  return !asked.size || countAvailablePaperIndexes(sourceStatuses) * 2 > asked.size;
+}
+
 export function httpStatusFromError(error) {
   if (Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599) return error.status;
   const message = error instanceof Error ? error.message : String(error || '');

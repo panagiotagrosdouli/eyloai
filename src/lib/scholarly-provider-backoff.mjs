@@ -1,5 +1,7 @@
 // Respect provider rate limits without retry storms or unbounded serverless work.
 // A single retry is allowed only for an explicitly short Retry-After value.
+// `retryRateLimit` is for a pool shared by everyone without a key, whose owner
+// asks callers to back off and try again.
 export function scholarlyRetryDelay(response, maxDelayMs = 1500, now = Date.now()) {
   if (response?.status !== 429 && response?.status !== 503) return null;
   const raw = response.headers?.get?.('retry-after');
@@ -31,9 +33,10 @@ export async function fetchWithScholarlyBackoff(url, options = {}, dependencies 
   for (let attempt = 1; attempt < attempts; attempt++) {
   const permitted = scholarlyRetryDelay(response);
   // Only explicit server-side opt-in retries an unheaded transient outage.
-  // Unheaded 429s are never retried; a long Retry-After is never shortened.
-  const delay = permitted ?? (dependencies.retryWithoutHeader === true
-    && [502, 503, 504].includes(response.status) && !response.headers?.get?.('retry-after')
+  // Unheaded 429s are retried only with `retryRateLimit`; a long Retry-After is never shortened.
+  const delay = permitted ?? (((dependencies.retryWithoutHeader === true && [502, 503, 504].includes(response.status))
+    || (dependencies.retryRateLimit === true && response.status === 429))
+    && !response.headers?.get?.('retry-after')
     ? (() => {
       const cap = Math.min(1500, Math.max(250, Number(dependencies.baseDelayMs) || 500) * (2 ** (attempt - 1)));
       const sample = Number(random());

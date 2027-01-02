@@ -54,6 +54,7 @@ await withEylo('homecontrols', async ({ host, signIn }) => {
     await page.goForward();
     // The search bar sits under the header at the top and stays there while reading.
     const gap = () => page.evaluate(() => Math.round(document.querySelector('main [aria-label="Back to dashboard"]').closest('.sticky').getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom));
+    assert.equal(await page.getByText(/Partial live retrieval|rate limited|AI interpretation are different/).count(), 0);
     await page.evaluate(() => scrollTo(0, 400));
     assert.ok(Math.abs(await gap()) <= 2, `The search bar stays under the header: ${await gap()}px`);
     await page.evaluate(() => scrollTo(0, 0));

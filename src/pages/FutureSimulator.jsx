@@ -227,6 +227,8 @@ Return project_summary, conservative, growth, aggressive, eyra_recommendation, a
               return (
                 <button
                   key={path.key}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setActivePath(path.key)}
                   className={`p-4 rounded-xl border text-left transition-all ${isActive ? `${path.bg} ${path.glow}` : 'border-border bg-card hover:border-border/80'}`}
                 >

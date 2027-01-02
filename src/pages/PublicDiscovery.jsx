@@ -1,6 +1,7 @@
 import { CampusPhoto, PaperInstitution, ResearcherPhoto } from '@/components/discovery/ResearchPhotos';
 import SkipToContent from '@/components/SkipToContent';
 import { createDiscoverySourceSession, retainDiscoveryPapers } from '@/lib/discovery-source-session.mjs';
+import SourcesNote from '@/components/discovery/SourcesNote';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import LibrarySaveAction from '@/components/discovery/LibrarySaveAction';
 import LanguageSelect from '@/components/marketing/LanguageSelect';
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react';
 import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchResearchPeopleByPublications, searchOpenAlexInstitutions, combineInstitutions } from '@/lib/eyra-api';
 import { buildResearchWorkspaceSignupHref, buildResearchWorkspacePath } from '@/lib/discovery/workspaceSignup';
-import { countAvailablePaperIndexes, formatUnavailableSource, PAPER_INDEX_SOURCE_IDS } from '@/lib/discovery-source-status';
+import { countAvailablePaperIndexes, PAPER_INDEX_SOURCE_IDS } from '@/lib/discovery-source-status';
 import { publicationTypeLabel } from '@/lib/publication-type-label';
 import GuidedSearch, { normalizeDiscoveryRequest } from '@/components/discovery/GuidedSearch';
 import BrandLogo from '@/components/brand/BrandLogo';
@@ -295,7 +296,7 @@ export default function PublicDiscovery() {
       setData(previous => ({ ...previous, papers: [...previous.papers, ...fresh] }));
       setEuropePmcCursor(batch.europe_pmc_cursor || null);
       setPaperPage(previous => previous + 1);
-      setPageNotice(`${fresh.length} additional unique papers loaded.${batch.unavailable_source_count ? ' Some indexes did not respond.' : ''}`);
+      setPageNotice(`${fresh.length} additional unique papers loaded.`);
     } catch (failure) {
       if (!controller.signal.aborted) setPageNotice(failure instanceof Error ? failure.message : 'Unable to load more papers.');
     } finally {
@@ -350,9 +351,6 @@ export default function PublicDiscovery() {
   };
 
   const sourceIndexes = [...new Set((data.papers || []).map(paper => paper.source_index || paper.source).filter(Boolean))];
-  const unavailableSources = sourceStatus.filter(source => source.status === 'unavailable');
-  const availableSources = sourceStatus.filter(source => source.status === 'available');
-  const availablePaperIndexCount = countAvailablePaperIndexes(sourceStatus);
 
   return (
     <main className="eylo-company eylo-public-discovery premium-public-discovery min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
@@ -483,22 +481,6 @@ export default function PublicDiscovery() {
           </div>
         )}
 
-        {!loading && refined && unavailableSources.length > 0 && availableSources.length > 0 && (
-          <div role="status" className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-4 text-sm text-amber-900 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-600" aria-hidden="true" />
-              <p className="leading-6">
-                <strong>Partial live retrieval.</strong> {availablePaperIndexCount} of {PAPER_INDEX_SOURCE_IDS.length} scholarly paper indexes are available.
-                {' '}{unavailableSources.map(formatUnavailableSource).join('; ')}.
-              </p>
-            </div>
-            <button type="button" disabled={paging || retrying} onClick={() => { retryMissing.current = true; setAttempt(value => value + 1); }}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-700/40 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-300/20 dark:text-amber-100">
-              <RefreshCw size={13} aria-hidden="true" /> {retrying ? 'Retrying missing sources…' : 'Retry missing sources'}
-            </button>
-          </div>
-        )}
-
         {!loading && error && (
           <EmptyState>
             <AlertTriangle className="mx-auto mb-3 text-amber-400" size={22} aria-hidden="true" />
@@ -573,6 +555,8 @@ export default function PublicDiscovery() {
                 </article>
               ))}</div> : <EmptyState>No institutions found for this phrase.</EmptyState>}
             </section>
+
+            <SourcesNote sources={sourceStatus} retrying={retrying} disabled={paging} onRetry={() => { retryMissing.current = true; setAttempt(value => value + 1); }} />
 
             <section className="rounded-[2rem] company-primary p-8 text-white sm:p-12">
               <div className="max-w-2xl"><BookOpen className="mb-5" size={26} /><h2 className="font-heading text-3xl font-bold">Keep the path, not just the links.</h2><p className="mt-3 text-sm leading-6 text-white/80">Create an EYLO workspace to save evidence, compare researchers, build milestones, and ask EYRA follow-up questions with the same context.</p><Link to={workspaceHref} className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[var(--company-surface)] px-5 py-3 text-sm font-semibold text-slate-950">{authStatus === 'authenticated' ? 'Create research project' : 'Create free project'} <ArrowRight size={14} aria-hidden="true" /></Link></div>

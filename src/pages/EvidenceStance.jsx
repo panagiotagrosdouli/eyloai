@@ -10,6 +10,7 @@ import { normalizeNote } from '@/lib/notes-domain.mjs';
 import { fill } from '@/lib/pdf-copy.mjs';
 import { selectPassages, TERMS_SCHEMA, termsPrompt } from '@/lib/pdf-evidence.mjs';
 import { saveScholarlyPaper } from '@/lib/research-gap-literature-save.mjs';
+import { enoughPaperIndexes } from '@/lib/discovery-source-status.js';
 import { STANCE_COPY } from '@/lib/stance-copy.mjs';
 
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold hover:bg-secondary disabled:opacity-50';
@@ -58,7 +59,7 @@ function Owned({ ownerId }) {
       } else {
         const response = await searchAllPapersWithStatus(query, { limit: 30, recency: 'balanced', signal });
         found = response.papers || [];
-        missing = (response.source_status || []).filter(item => item.status === 'unavailable').map(item => item.label);
+        missing = enoughPaperIndexes(response.source_status) ? [] : response.source_status.filter(item => item.status === 'unavailable').map(item => item.label);
       }
       signal.throwIfAborted();
       const papers = readablePapers(found);
