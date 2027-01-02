@@ -170,13 +170,13 @@ export default function VoiceAssistant() {
           </div>
         </form>
         {!Recognition && (
-          <p className="mt-3 flex items-center gap-2 text-xs text-amber-300">
+          <p className="mt-3 flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300">
             <AlertCircle size={12} /> This browser has no SpeechRecognition API; typed questions and spoken answers still work.
           </p>
         )}
       </section>
 
-      {error && <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">{error}</div>}
+      {error && <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
 
       {result && (
         <section className="mt-6 space-y-5">

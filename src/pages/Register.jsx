@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { User, UserPlus, Mail, Lock, Loader2, ShieldCheck } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import ResendConfirmation from "@/components/auth/ResendConfirmation";
 import { useAuth } from "@/lib/AuthContext";
 import { getSafeRedirect } from "@/lib/auth/safeRedirect";
 import { registrationSchema } from "@/lib/validation/auth";
@@ -27,10 +28,11 @@ export default function Register() {
     ? "/login"
     : `/login?from=${encodeURIComponent(destination)}`;
 
+  const callbackUrl = new URL(`${import.meta.env.BASE_URL}auth/callback`, window.location.origin);
+  callbackUrl.searchParams.set("from", destination);
+
   const onSubmit = async ({ fullName, email, password }) => {
     setFormError("");
-    const callbackUrl = new URL(`${import.meta.env.BASE_URL}auth/callback`, window.location.origin);
-    callbackUrl.searchParams.set("from", destination);
 
     try {
       const result = await signUp(email, password, {
@@ -62,8 +64,9 @@ export default function Register() {
         footer={<Link to={loginHref} className="font-medium text-[var(--company-action)] hover:underline">Back to sign in</Link>}
       >
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
-          The account service accepted your request, but it cannot confirm email delivery. Check your inbox and spam folder. If no link arrives, try again later or contact EYLO support.
+          The account service accepted your request, but it cannot confirm email delivery. Check your inbox and spam folder. If no link arrives, send it again below or contact EYLO support.
         </div>
+        <ResendConfirmation email={sentEmail} redirectTo={callbackUrl.toString()} />
       </AuthLayout>
     );
   }

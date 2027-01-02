@@ -117,7 +117,7 @@ function TeamPlanner({ ownerId }) {
       if (!isCurrent() || session.user.id !== ownerId) return;
       const researchers = await searchOpenAlexAuthors(searchQuery, 8, { signal, throwOnError: true });
       if (!isCurrent()) return;
-      const institutions = await searchOpenAlexInstitutions(searchQuery, 5, { signal, throwOnError: true });
+      const institutions = await searchOpenAlexInstitutions(searchQuery, 5, { signal, throwOnError: true, publicationFallback: true });
       if (!isCurrent()) return;
       const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
       if (!isCurrent() || current.user.id !== ownerId) return;
@@ -126,7 +126,7 @@ function TeamPlanner({ ownerId }) {
         `[R${index + 1}] ${researcher.name} — ${researcher.institution} — ${researcher.works_count ?? 'unknown'} works, ${researcher.citation_count ?? 'unknown'} citations — ${researcher.profile_url}`
       ).join('\n');
       const institutionContext = institutions.map((institution, index) =>
-        `[I${index + 1}] ${institution.name} (${institution.country}) — ${institution.works_count} works — ${institution.url}`
+        `[I${index + 1}] ${institution.name} (${institution.country || 'country not listed'}) — ${institution.works_count == null ? `${institution.matching_works ?? 0} of the matching papers` : `${institution.works_count} works`} — ${institution.url}`
       ).join('\n');
 
       const result = await base44.integrations.Core.InvokeLLM({
@@ -282,7 +282,7 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
         Role design is AI analysis. Named researcher and institution profiles are retrieved records, not generated people.
       </div>
       {buildError && (
-        <div role="alert" className="mb-4 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">
+        <div role="alert" className="mb-4 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-300">
           {buildError}
         </div>
       )}

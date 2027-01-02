@@ -111,7 +111,7 @@ Respond as JSON:
         </p>
       )}
 
-      {error && <p role="alert" className="mb-3 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">{error}</p>}
+      {error && <p role="alert" className="mb-3 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-300">{error}</p>}
 
       {loading && (
         <div className="flex items-center gap-2 py-4">

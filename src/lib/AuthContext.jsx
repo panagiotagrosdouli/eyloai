@@ -239,6 +239,10 @@ export const AuthProvider = ({ children }) => {
     const runtime = await loadAuthRuntime();
     return runtime.authModule.signInWithMagicLink(email, redirectTo);
   };
+  const resendConfirmation = async (email, redirectTo) => {
+    const runtime = await loadAuthRuntime();
+    return runtime.authModule.resendConfirmation(email, redirectTo);
+  };
   const resetPassword = async (email, redirectTo) => {
     const runtime = await loadAuthRuntime();
     return runtime.authModule.resetPassword(email, redirectTo);
@@ -311,6 +315,7 @@ export const AuthProvider = ({ children }) => {
     signInWithGoogle,
     signInWithProvider,
     signInWithMagicLink,
+    resendConfirmation,
     signOut,
     refreshSession,
     resetPassword,

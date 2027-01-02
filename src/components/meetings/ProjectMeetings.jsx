@@ -110,7 +110,7 @@ export default function ProjectMeetings({ projectId, projectTitle }) {
       {loading ? (
         <div className="py-8 text-center text-muted-foreground text-sm">Loading...</div>
       ) : loadError ? (
-        <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs text-amber-100">{loadError}</div>
+        <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs text-amber-800 dark:text-amber-100">{loadError}</div>
       ) : shown.length === 0 ? (
         <div className="py-10 text-center border border-dashed border-border/60 rounded-xl">
           <Calendar size={22} className="text-muted-foreground mx-auto mb-2" />

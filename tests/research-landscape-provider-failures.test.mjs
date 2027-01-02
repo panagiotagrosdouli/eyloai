@@ -6,7 +6,7 @@ const source = readFileSync(new URL('../src/pages/ResearchBattlefield.jsx', impo
 
 test('landscape distinguishes provider errors from genuine empty research results', () => {
   assert.match(source, /searchOpenAlexAuthors\(searchQuery, 10, \{ throwOnError: true \}\)/);
-  assert.match(source, /searchOpenAlexInstitutions\(searchQuery, 6, \{ throwOnError: true \}\)/);
+  assert.match(source, /searchOpenAlexInstitutions\(searchQuery, 6, \{ throwOnError: true, publicationFallback: true \}\)/);
   assert.match(source, /searchOpenAlexWorks\(searchQuery, 8, 'relevance', \{ throwOnError: true \}\)/);
   assert.match(source, /Empty counts are not proof of no research/);
 });

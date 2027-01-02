@@ -98,7 +98,14 @@ export default function PublicResearchers() {
         setResearchers([]);
         return;
       }
-      const combined = outcomes.flatMap(outcome => outcome.status === 'fulfilled' && Array.isArray(outcome.value) ? outcome.value : []);
+      const [byName, byWork] = outcomes.map(outcome => outcome.status === 'fulfilled' && Array.isArray(outcome.value) ? outcome.value : []);
+      // Someone who typed a person's name wants that person first. For a topic,
+      // the authors of matching papers come before records that share a word.
+      /** @type {(value: unknown) => string[]} */
+      const words = value => String(value || '').toLowerCase().match(/\p{L}+/gu) || [];
+      const typed = words(topic);
+      const isNamed = person => typed.every(word => words(person.name).includes(word)) && words(person.name).length <= typed.length + 1;
+      const combined = [...byName.filter(isNamed), ...byWork, ...byName];
       const seen = new Set();
       const unique = combined.filter(person => {
         const key = String(person.id || person.profile_url || person.name || '').toLowerCase();
