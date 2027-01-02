@@ -125,7 +125,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
             <CommandInput ref={inputRef} value={query} onValueChange={value => { setQuery(value); universalSearch.setQuery(value); }} placeholder="Search anything or jump to…" className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
             <Dialog.Close type="button" aria-label="Close command center" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={15} aria-hidden="true" /></Dialog.Close>
           </div>
-          <CommandList className="min-h-0 flex-1 overflow-y-auto overscroll-contain max-h-none p-2">
+          <CommandList className="min-h-0 flex-1 overflow-y-auto overscroll-contain max-h-none p-2 [&_[cmdk-list-sizer]]:pointer-events-none">
             <CommandEmpty role="status" aria-live="polite" className="px-3 py-8 text-center text-sm text-muted-foreground">No matching actions.</CommandEmpty>
             {searchActions.length > 0 && (
               <CommandGroup heading="Search this" className="pointer-events-none mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
