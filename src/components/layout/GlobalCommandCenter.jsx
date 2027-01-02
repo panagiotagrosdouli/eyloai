@@ -97,7 +97,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-sm" />
         <Dialog.Content aria-modal="true"
-          className="fixed inset-0 z-[101] flex h-dvh max-h-[100dvh] w-full flex-col overflow-hidden rounded-none border border-border bg-popover shadow-2xl shadow-black/50 sm:left-1/2 sm:top-[min(12dvh,6rem)] sm:inset-y-auto sm:h-auto sm:max-h-[min(80dvh,42rem)] sm:w-[calc(100%-2rem)] sm:max-w-xl sm:-translate-x-1/2 sm:rounded-2xl"
+          className="fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top,0px))] z-[101] flex max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top,0px))-max(0.75rem,env(safe-area-inset-bottom,0px)))] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl shadow-black/50"
           onOpenAutoFocus={event => {
             returnFocusRef.current = document.activeElement;
             closeReasonRef.current = 'dismiss';
