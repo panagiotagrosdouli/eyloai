@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { discoveryBrowserScope, readDiscoveryBrowserList, writeDiscoveryBrowserList } from '@/lib/discovery-browser-storage.mjs';
 import {
   AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Loader2,
-  RefreshCw, Search, ShieldCheck, Users, Download, Bookmark, BookmarkCheck, Clock3, GraduationCap, Trash2,
+  RefreshCw, Search, ShieldCheck, Users, Download, Bookmark, BookmarkCheck, Clock3, GraduationCap, PanelsTopLeft, Trash2,
 } from 'lucide-react';
 import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchResearchPeopleByPublications, searchOpenAlexInstitutions, combineInstitutions } from '@/lib/eyra-api';
 import { buildResearchWorkspaceSignupHref, buildResearchWorkspacePath } from '@/lib/discovery/workspaceSignup';
@@ -94,11 +94,15 @@ export default function PublicDiscovery() {
   const refined = Boolean(initialQuery);
   const workspaceHref = authStatus === 'authenticated' ? buildResearchWorkspacePath(initialQuery) : buildResearchWorkspaceSignupHref(initialQuery);
   const workspaceLabel = authStatus === 'authenticated' ? 'Create research project' : 'Save research';
+  const canvasHref = `/canvas${initialQuery ? `?q=${encodeURIComponent(initialQuery)}` : ''}`;
   const [query, setQuery] = useState(initialQuery);
   const [data, setData] = useState({ papers: [], researchers: [], institutions: [] });
   const [loading, setLoading] = useState(refined);
   const [error, setError] = useState('');
   const [sourceStatus, setSourceStatus] = useState([]);
+  const [searchedAs, setSearchedAs] = useState('');
+  const [allPeople, setAllPeople] = useState(false);
+  const shownPeople = allPeople ? data.researchers : data.researchers.slice(0, 4);
   const sourceSessionRef = useRef(null);
   const retryMissing = useRef(false);
   const [retrying, setRetrying] = useState(false);
@@ -191,6 +195,7 @@ export default function PublicDiscovery() {
         setLoading(true);
         setError('');
         setSourceStatus([]);
+        setAllPeople(false);
         setData({ papers: [], researchers: [], institutions: [] });
       }
 
@@ -213,7 +218,7 @@ export default function PublicDiscovery() {
 
       const paperBundle = paperResult.status === 'fulfilled'
         ? paperResult.value
-        : { papers: [], source_status: [
+        : { papers: [], searched_as: '', europe_pmc_cursor: null, source_status: [
             { id: 'paper_indexes', label: 'Scholarly paper indexes', status: 'unavailable', count: 0 },
           ] };
       const researchers = researcherResult.status === 'fulfilled' ? researcherResult.value : [];
@@ -240,6 +245,7 @@ export default function PublicDiscovery() {
       if (reuse && paperResult.status === 'rejected') throw new Error('Retry failed');
       setError('');
       setSourceStatus(nextSourceStatus);
+      setSearchedAs(paperBundle.searched_as || '');
       setData(previous => reuse
         ? { ...nextData, papers: retainDiscoveryPapers(previous.papers, nextData.papers) }
         : nextData);
@@ -379,6 +385,7 @@ export default function PublicDiscovery() {
             <nav className="space-y-1 text-[13px] text-[var(--company-muted)]">
               <button type="button" onClick={() => navigatePanel('discover')} aria-current={activePanel === 'discover' ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left ${activePanel === 'discover' ? 'bg-[var(--company-soft)] font-semibold text-[var(--company-muted)]' : 'hover:bg-[var(--company-soft)]'}`}><Search size={17}/> Discover</button>
               <button type="button" onClick={() => navigatePanel('papers')} aria-current={activePanel === 'papers' ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left ${activePanel === 'papers' ? 'bg-[var(--company-soft)] font-semibold text-[var(--company-muted)]' : 'hover:bg-[var(--company-soft)]'}`}><BookOpen size={17}/> Papers</button>
+              <Link to={canvasHref} className="flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-[var(--company-soft)]"><PanelsTopLeft size={17}/> Research Canvas</Link>
               <Link to="/academics" className="flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-[var(--company-soft)]"><Users size={17}/> Academics</Link>
               <Link to="/find-phd" className="flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-[var(--company-soft)]"><GraduationCap size={17}/> Find a PhD</Link>
             </nav>
@@ -392,6 +399,7 @@ export default function PublicDiscovery() {
         <div className="mb-4 sm:hidden"><Link to={workspaceHref} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2 text-sm font-semibold text-primary">{workspaceLabel}<ArrowRight size={16} aria-hidden="true" /></Link></div>
         <div className="mb-5 flex flex-wrap gap-2 text-xs lg:hidden" aria-label="Research sections">
           {['discover', 'papers', 'saved', 'history'].map(panel => <button key={panel} type="button" onClick={() => navigatePanel(panel)} aria-pressed={activePanel === panel} className={`rounded-full border px-4 py-2.5 capitalize ${activePanel === panel ? 'border-[var(--company-border)] bg-[var(--company-soft)] font-semibold text-[var(--company-muted)]' : 'border-[var(--company-border)] bg-[var(--company-surface)] text-[var(--company-muted)]'}`}>{panel}</button>)}
+          <Link to={canvasHref} className="rounded-full border border-[var(--company-border)] px-4 py-2.5">Research Canvas</Link>
           <Link to="/academics" className="rounded-full border border-[var(--company-border)] px-4 py-2.5">Academics</Link>
           <Link to="/find-phd" className="rounded-full border border-[var(--company-border)] px-4 py-2.5">Find a PhD</Link>
         </div>
@@ -509,6 +517,7 @@ export default function PublicDiscovery() {
               <div className="relative">
                 <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--company-muted)]"><ShieldCheck size={12} /> Source-linked discovery results</div>
                 <h1 className="mt-2 break-words text-2xl font-bold tracking-tight sm:text-4xl">{initialQuery}</h1>
+                {searchedAs && <p lang="el" translate="no" className="mt-2 text-sm text-[var(--company-muted)]">Οι βάσεις είναι κυρίως στα αγγλικά. Αναζητήθηκε ως: <strong>{searchedAs}</strong></p>}
                 <p className="mt-4 text-xs text-[var(--company-muted)]">{level} · {goal} · {recency.replace('_', ' ')}</p>
                 <div className="mt-3 flex flex-wrap gap-2">{sourceIndexes.map(source => <span key={source} className="rounded-full border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-1.5 text-[10px] text-[var(--company-muted)]">{source}</span>)}</div>
                 <p className="mt-4 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-4 py-3 text-xs leading-6 text-[var(--company-muted)]">{data.papers.length} deduplicated papers · {data.researchers.length} researchers · {data.institutions.length} institutions</p>
@@ -532,7 +541,22 @@ export default function PublicDiscovery() {
               </div>
             </section>
 
-            <EvidenceTable papers={data.papers} query={initialQuery} />
+            <EvidenceTable papers={data.papers} query={searchedAs || initialQuery} />
+
+            <section id="researchers" className="scroll-mt-24">
+              <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">People behind the evidence</p><h2 className="mt-1 font-heading text-2xl font-bold">Researchers</h2><p className="mt-2 text-sm text-muted-foreground">Profiles come from author and topic-matched publication records; this is not an exhaustive directory or a guarantee of expertise, availability or endorsement.</p><Link to={`/find-researchers?q=${encodeURIComponent(initialQuery)}`} className="mt-3 inline-flex text-sm font-semibold text-primary">Explore more researchers <ArrowRight size={13} className="ml-1 mt-1" /></Link></div>
+              {data.researchers.length ? <div className="people-grid">{shownPeople.map(researcher => (
+                <article key={researcher.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-5">
+                  <ResearcherPhoto person={researcher} />
+                  <h3 className="font-heading font-semibold">{researcher.name}</h3><p className="mt-1 text-xs text-muted-foreground">{researcher.institution}</p>
+                  <p className="mt-4 text-xs leading-5 text-muted-foreground">{typeof researcher.works_count === 'number' ? `${researcher.works_count.toLocaleString()} works, ${(researcher.citation_count || 0).toLocaleString()} citations` : 'Author of a matching publication'}</p>
+                  {researcher.papers?.length > 0 && <ul aria-label={`Papers on this topic by ${researcher.name}`} className="mt-2 space-y-1 text-sm leading-5">{researcher.papers.slice(0, 2).map(paper => <li key={paper.title} translate="no">{/^https?:/.test(paper.url) ? <a href={paper.url} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-4">{paper.title}</a> : paper.title}</li>)}</ul>}
+                  <SourceRecordDetails record={researcher} label="View researcher profile" />
+                </article>
+              ))}</div> : <EmptyState>No researcher profiles found for this phrase.</EmptyState>}
+              {shownPeople.length < data.researchers.length && <button type="button" onClick={() => setAllPeople(true)} className="mt-4 min-h-11 rounded-xl border border-border px-5 text-sm font-semibold">Show all {data.researchers.length}</button>}
+            </section>
+
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Your entry point" title="Start here" description="Selected as an intelligible entry path for your level; survey and overview records are preferred when available." papers={groups.start} />
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Frontier scan" title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
@@ -540,18 +564,6 @@ export default function PublicDiscovery() {
             {pageNotice && <p role="status" className="text-sm text-muted-foreground">{pageNotice}</p>}
             {data.papers.length > 0 && paperPage <= 200 && <button type="button" disabled={paging || retrying} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
             {paperPage > 200 && <p className="text-sm text-muted-foreground">Search page limit reached. Refine the topic for further records.</p>}
-
-            <section>
-              <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">People behind the evidence</p><h2 className="mt-1 font-heading text-2xl font-bold">Researchers</h2><p className="mt-2 text-sm text-muted-foreground">Profiles come from author and topic-matched publication records; this is not an exhaustive directory or a guarantee of expertise, availability or endorsement.</p><Link to={`/find-researchers?q=${encodeURIComponent(initialQuery)}`} className="mt-3 inline-flex text-sm font-semibold text-primary">Explore more researchers <ArrowRight size={13} className="ml-1 mt-1" /></Link></div>
-              {data.researchers.length ? <div className="people-grid">{data.researchers.map(researcher => (
-                <article key={researcher.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-5">
-                  <ResearcherPhoto person={researcher} />
-                  <h3 className="font-heading font-semibold">{researcher.name}</h3><p className="mt-1 text-xs text-muted-foreground">{researcher.institution}</p>
-                  <p className="mt-4 text-xs leading-5 text-muted-foreground">{typeof researcher.works_count === 'number' ? `${researcher.works_count.toLocaleString()} works, ${(researcher.citation_count || 0).toLocaleString()} citations` : 'Author of a matching publication'}</p>
-                  <SourceRecordDetails record={researcher} label="View researcher profile" />
-                </article>
-              ))}</div> : <EmptyState>No researcher profiles found for this phrase.</EmptyState>}
-            </section>
 
             <section>
               <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">Research ecosystem</p><h2 className="mt-1 font-heading text-2xl font-bold">Institutions</h2></div>

@@ -2,7 +2,8 @@ import { authorSearchParams } from './author-name-search.mjs';
 import { fetchScholarlyWithDeadline as fetchWithTimeout } from './scholarly-fetch-deadline.mjs';
 import { normalizeDoi } from './citation-verification.mjs';
 import { apiUrl } from './api-url.js';
-import { buildScholarlyQuery } from './scholarly-query.mjs';
+import { englishTopic } from './eyra-retrieval-plan.mjs';
+import { buildScholarlyQuery, topicWords } from './scholarly-query.mjs';
 import { discoveryGatewayError } from './discovery-gateway-error.mjs';
 // EYRA Discovery Engine — Real Data Sources
 // OpenAlex, arXiv, Crossref, Europe PMC
@@ -283,7 +284,8 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
 // Find named people from real scholarly authorships when an OpenAlex author-name
 // search does not surface candidates for a subject such as "PhD in robotics".
 // Publication authorship is not proof of professor rank or supervisor availability.
-export async function searchResearchPeopleByPublications(query, limit = 25, strictOptions = {}) {
+export async function searchResearchPeopleByPublications(question, limit = 25, strictOptions = {}) {
+  const query = englishTopic(question) || question;
   try {
     const includeAllAuthors = strictOptions.includeAllAuthors === true;
     const topic = String(query || '').replace(/\bph\.?d\.?(?=\W|$)|\bdoctorate\b|\bdoctoral\b|\bin\b/gi, ' ').replace(/\s+/g, ' ').trim() || String(query || '').trim();
@@ -318,6 +320,11 @@ export async function searchResearchPeopleByPublications(query, limit = 25, stri
     // First and last authors lead a study. Taking them first spreads a short list
     // over many papers instead of filling it from the first long author list.
     const leads = authorships => authorships.filter((_, index) => index === 0 || index === authorships.length - 1);
+    // The papers on this topic that list each person, so a result can say why it is here.
+    const topicPapers = new Map();
+    for (const work of works) for (const id of new Set((work.authorships || []).map(item => String(item.author?.id || '')))) {
+      if (id) topicPapers.set(id, [...(topicPapers.get(id) || []), { title: String(work.title || '').slice(0, 300), year: work.publication_year || null, url: work.doi || work.id || '' }]);
+    }
     const passes = includeAllAuthors ? [works] : [works.map(work => ({ authorships: leads(work.authorships || []) })), works];
     for (const work of passes.flat()) {
       for (const authorship of work.authorships || []) {
@@ -341,18 +348,18 @@ export async function searchResearchPeopleByPublications(query, limit = 25, stri
           academic_role: null, academic_role_verified: false,
           profile_photo_url: null, photo_status: 'unavailable',
           data_source: 'OpenAlex publication authorship',
-          country, research_areas: topic,
+          country, research_areas: topic, papers: (topicPapers.get(id) || []).filter(paper => paper.title),
           orcid: normalizeOrcid(author.orcid || author.ids?.orcid || author.observed_orcids?.[0]),
           biography: 'This person is listed as an author on scholarly records matching the search. The matched query is not a verified specialty or biography.',
           research_topics_source: 'Matched publication search query (not a verified author specialty)',
           works_count: null, citation_count: null,
           profile_url: `https://openalex.org/authors/${id.split('/').pop()}`,
         });
-        if (!includeAllAuthors && people.size >= limit) break;
       }
-      if (!includeAllAuthors && people.size >= limit) break;
     }
-    const results = [...people.values()];
+    // Most matching papers first. The sort is stable, so lead authors stay ahead of the rest.
+    const results = includeAllAuthors ? [...people.values()]
+      : [...people.values()].sort((left, right) => right.papers.length - left.papers.length).slice(0, limit);
     // OpenAlex author searches are frequently empty for topical queries, while
     // the works response exposes the matching publication count. Keep that
     // source pagination signal alongside the array without changing the array
@@ -633,10 +640,10 @@ function queryRoot(term) {
 }
 
 function queryTerms(query) {
-  return [...new Set(
+  return topicWords([...new Set(
     normalizedTitle(query).split(' ')
       .filter(term => (term.length > 2 || term === 'ai') && !QUERY_STOP_WORDS.has(term))
-  )];
+  )]);
 }
 
 const TERM_SYNONYMS = {
@@ -808,8 +815,11 @@ export function rankPaperRecords(records, query, options = {}) {
 }
 
 // Retrieve broadly, preserve source health, deduplicate, then rank for the user's level and goal.
-export async function searchAllPapersWithStatus(query, options = {}) {
+export async function searchAllPapersWithStatus(question, options = {}) {
   options.signal?.throwIfAborted();
+  // The indexes are mostly English, so a Greek question is searched by its English topic.
+  const translated = englishTopic(question);
+  const query = translated || question;
   const normalizedProfile = normalizeRankingProfile(query, options);
   const proxyBaseUrl = options && typeof options === 'object' && 'proxyBaseUrl' in options
     ? options.proxyBaseUrl
@@ -878,6 +888,7 @@ export async function searchAllPapersWithStatus(query, options = {}) {
     papers: rankPaperRecords(sources.flat(), query, normalizedProfile),
     europe_pmc_cursor: nextEuropePmcCursor,
     source_status: sourceStatus,
+    searched_as: translated || '',
     available_source_count: sourceStatus.filter(source => source.status === 'available').length,
     unavailable_source_count: sourceStatus.filter(source => source.status === 'unavailable').length,
   };

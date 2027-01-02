@@ -30,7 +30,9 @@ export function TypingIndicator({ stage }) {
 
 export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
   const isEyra = msg.role === 'eyra';
-  const citedEvidence = isEyra ? describeEyraCitedEvidence(msg.sources) : null;
+  const linked = isEyra ? describeEyraCitedEvidence(msg.sources) : null;
+  const people = linked?.items.filter(source => /^R\d/.test(source.id)) || [];
+  const citedEvidence = people.length ? describeEyraCitedEvidence(msg.sources.filter(source => !/^R\d/.test(source?.id))) : linked;
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -67,7 +69,7 @@ export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
             <p className="whitespace-pre-wrap break-words">{msg.content}</p>
           )}
         </div>
-        {isEyra && msg.retrievalAttempted && citedEvidence?.items.length === 0 && (
+        {isEyra && msg.retrievalAttempted && citedEvidence?.items.length === 0 && !/\[R\d/.test(msg.content) && (
           <p role="status" className="mt-2 max-w-full rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">No retrieved records are linked to this answer. Scientific claims remain unverified; refine your question or check original sources.</p>
         )}
         {isEyra && citedEvidence?.items.length > 0 && (
@@ -100,6 +102,22 @@ export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
                 </span>
               )}
             </div>
+          </section>
+        )}
+
+        {people.length > 0 && (
+          <section className="mt-3 max-w-full" aria-label="Researchers">
+            <h3 className="mb-1 text-sm font-semibold text-foreground">Researchers</h3>
+            <ul className="grid min-w-0 gap-x-4 sm:grid-cols-2">
+              {people.map(person => (
+                <li key={person.id} className="min-w-0 border-t border-border/60">
+                  <a href={person.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 min-w-0 flex-col justify-center py-1.5 text-sm hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                    <span translate="no" className="font-semibold">{person.title}</span>
+                    {person.meta && <span translate="no" className="break-words text-xs text-muted-foreground">{person.meta}</span>}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

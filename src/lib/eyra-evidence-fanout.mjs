@@ -1,3 +1,4 @@
+import { peopleOfPapers } from './paper-people.mjs';
 import { readFundingSourceBundle } from './funding-source-contract.mjs';
 
 // A failed or malformed provider is not a successful empty search.
@@ -59,6 +60,8 @@ export async function collectEyraEvidence(intent, query, signal, adapters) {
   signal?.throwIfAborted();
   const groups = Object.fromEntries(settled.filter(result => result.status === 'fulfilled').map(result => [result.value.kind, result.value]));
   const failedCount = settled.filter(result => result.status === 'rejected').length;
+  // A question about a topic also shows who works on it, from the same papers.
+  if (groups.papers && !groups.researchers) groups.researchers = { kind: 'researchers', items: peopleOfPapers(groups.papers.items, 4) };
   const packet = adapters.buildEvidence(groups, failedCount);
   return { query, ...packet, attempted: true };
 }

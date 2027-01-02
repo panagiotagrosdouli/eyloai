@@ -272,6 +272,7 @@ function App() {
               {/* EYLO's three public academic entry points work without an AI login. */}
               <Route path="/search" element={<PublicDiscovery />} />
               <Route path="/discover" element={<PublicEntry workspacePath="/search"><PublicDiscovery /></PublicEntry>} />
+              <Route path="/canvas" element={<PublicEntry workspacePath="/research-canvas"><ResearchCanvas guest /></PublicEntry>} />
               <Route path="/academics" element={<PublicResearchers />} />
               <Route path="/find-phd" element={<Navigate to="/careers?q=PhD" replace />} />
               <Route path="/find-researchers" element={<PublicResearchers />} />

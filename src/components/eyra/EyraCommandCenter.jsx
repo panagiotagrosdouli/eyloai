@@ -485,7 +485,8 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
         content: answer,
         timestamp: Date.now(),
         mode: activeMode,
-        sources: citations.citedSources,
+        // People behind the retrieved papers are shown even when the text does not name them.
+        sources: [...citations.citedSources, ...evidence.sources.filter(source => /^R\d/.test(source.id) && !citations.citedSources.some(cited => cited.id === source.id))],
         retrievalQuery: evidence.query,
         retrievalAttempted: evidence.attempted,
       };

@@ -4,7 +4,7 @@ import { renderPage } from '@/lib/pdf-document';
 import { fill } from '@/lib/pdf-copy.mjs';
 
 /** One rendered page, with the chosen quotation marked on it. */
-export default function PdfPage({ document: item, page, quote, onPage, copy }) {
+export default function PdfPage({ document: item, page, quote, onPage, copy, follow = false }) {
   const frame = useRef(null);
   const canvas = useRef(null);
   const [width, setWidth] = useState(0);
@@ -26,6 +26,10 @@ export default function PdfPage({ document: item, page, quote, onPage, copy }) {
       .catch(() => { /* A newer page replaced this one. */ });
     return () => controller.abort();
   }, [item, page, quote, width]);
+
+  useEffect(() => {
+    if (follow && layout?.boxes.length) frame.current?.querySelector('[data-quote-mark]')?.scrollIntoView({ block: 'center' });
+  }, [follow, layout]);
 
   const arrow = 'grid h-11 w-11 place-items-center rounded-lg border border-border hover:bg-secondary disabled:opacity-40';
   return (

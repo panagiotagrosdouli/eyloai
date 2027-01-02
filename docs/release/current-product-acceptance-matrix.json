@@ -7,6 +7,7 @@
     "/academics",
     "/account-deletion",
     "/auth/callback",
+    "/canvas",
     "/careers",
     "/company",
     "/company/:section",
@@ -2180,6 +2181,31 @@
       "purpose": "Authentication callback"
     },
     {
+      "path": "/battlefield",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Research landscape alias",
+      "target": "/labs/research-landscape"
+    },
+    {
+      "path": "/briefing",
+      "source": "src/pages/ExecutiveBriefing.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Executive briefing"
+    },
+    {
+      "path": "/canvas",
+      "source": "src/pages/ResearchCanvas.jsx",
+      "kind": "platform",
+      "purpose": "Research Canvas for visitors: search, sources and one local PDF"
+    },
+    {
+      "path": "/challenges",
+      "source": "src/pages/Challenges.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Challenges"
+    },
+    {
       "path": "/company",
       "source": "src/pages/CompanyPage.jsx",
       "kind": "platform",
@@ -2198,40 +2224,18 @@
       "purpose": "Contact surface"
     },
     {
-      "path": "/forgot-password",
-      "source": "src/pages/ForgotPassword.jsx",
-      "kind": "authentication",
-      "purpose": "Password recovery"
+      "path": "/dreamteam",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Team matching alias",
+      "target": "/labs/team"
     },
     {
-      "path": "/login",
-      "source": "src/pages/Login.jsx",
-      "kind": "authentication",
-      "purpose": "Sign-in"
-    },
-    {
-      "path": "/register",
-      "source": "src/pages/Register.jsx",
-      "kind": "authentication",
-      "purpose": "Account registration"
-    },
-    {
-      "path": "/reset-password",
-      "source": "src/pages/ResetPassword.jsx",
-      "kind": "authentication",
-      "purpose": "Password reset"
-    },
-    {
-      "path": "/plans",
-      "source": "src/components/marketing/PublicPlans.jsx",
-      "kind": "platform",
-      "purpose": "Public plan information"
-    },
-    {
-      "path": "/start",
-      "source": "src/pages/GettingStarted.jsx",
-      "kind": "platform",
-      "purpose": "Getting started"
+      "path": "/eyra",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Opens EYRA on Home",
+      "target": "/home"
     },
     {
       "path": "/find-phd",
@@ -2241,18 +2245,10 @@
       "target": "/careers"
     },
     {
-      "path": "/battlefield",
-      "source": "src/App.jsx",
-      "kind": "redirect",
-      "purpose": "Research landscape alias",
-      "target": "/labs/research-landscape"
-    },
-    {
-      "path": "/dreamteam",
-      "source": "src/App.jsx",
-      "kind": "redirect",
-      "purpose": "Team matching alias",
-      "target": "/labs/team"
+      "path": "/forgot-password",
+      "source": "src/pages/ForgotPassword.jsx",
+      "kind": "authentication",
+      "purpose": "Password recovery"
     },
     {
       "path": "/future",
@@ -2267,32 +2263,6 @@
       "kind": "redirect",
       "purpose": "Professional path alias",
       "target": "/labs/professional-path"
-    },
-    {
-      "path": "/impact",
-      "source": "src/App.jsx",
-      "kind": "redirect",
-      "purpose": "Impact simulator alias",
-      "target": "/labs/impact"
-    },
-    {
-      "path": "/voice",
-      "source": "src/App.jsx",
-      "kind": "redirect",
-      "purpose": "Voice alias",
-      "target": "/labs/voice"
-    },
-    {
-      "path": "/briefing",
-      "source": "src/pages/ExecutiveBriefing.jsx",
-      "kind": "adjacent_feature",
-      "purpose": "Executive briefing"
-    },
-    {
-      "path": "/challenges",
-      "source": "src/pages/Challenges.jsx",
-      "kind": "adjacent_feature",
-      "purpose": "Challenges"
     },
     {
       "path": "/grant-builder",
@@ -2311,6 +2281,13 @@
       "source": "src/pages/IdeaVault.jsx",
       "kind": "adjacent_feature",
       "purpose": "Idea vault"
+    },
+    {
+      "path": "/impact",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Impact simulator alias",
+      "target": "/labs/impact"
     },
     {
       "path": "/labs/impact",
@@ -2337,10 +2314,22 @@
       "purpose": "Saved research library"
     },
     {
+      "path": "/login",
+      "source": "src/pages/Login.jsx",
+      "kind": "authentication",
+      "purpose": "Sign-in"
+    },
+    {
       "path": "/opportunities",
       "source": "src/pages/Opportunities.jsx",
       "kind": "adjacent_feature",
       "purpose": "Opportunity discovery"
+    },
+    {
+      "path": "/plans",
+      "source": "src/components/marketing/PublicPlans.jsx",
+      "kind": "platform",
+      "purpose": "Public plan information"
     },
     {
       "path": "/pricing",
@@ -2355,16 +2344,40 @@
       "purpose": "Account profile"
     },
     {
+      "path": "/register",
+      "source": "src/pages/Register.jsx",
+      "kind": "authentication",
+      "purpose": "Account registration"
+    },
+    {
+      "path": "/research-canvas",
+      "source": "src/pages/ResearchCanvas.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Evidence-linked research canvas"
+    },
+    {
       "path": "/research-journey",
       "source": "src/pages/ResearchJourney.jsx",
       "kind": "adjacent_feature",
       "purpose": "Research journey"
     },
     {
+      "path": "/reset-password",
+      "source": "src/pages/ResetPassword.jsx",
+      "kind": "authentication",
+      "purpose": "Password reset"
+    },
+    {
       "path": "/roadmap",
       "source": "src/pages/MasterDevelopmentRoadmap.jsx",
       "kind": "platform",
       "purpose": "Development roadmap"
+    },
+    {
+      "path": "/start",
+      "source": "src/pages/GettingStarted.jsx",
+      "kind": "platform",
+      "purpose": "Getting started"
     },
     {
       "path": "/tasks",
@@ -2374,17 +2387,11 @@
       "target": "/life"
     },
     {
-      "path": "/eyra",
+      "path": "/voice",
       "source": "src/App.jsx",
       "kind": "redirect",
-      "purpose": "Opens EYRA on Home",
-      "target": "/home"
-    },
-    {
-      "path": "/research-canvas",
-      "source": "src/pages/ResearchCanvas.jsx",
-      "kind": "adjacent_feature",
-      "purpose": "Evidence-linked research canvas"
+      "purpose": "Voice alias",
+      "target": "/labs/voice"
     }
   ],
   "source_inventory_evidence": "docs/release/evidence/2026-12-15-source-inventory-0f0e6cb7.json"
