@@ -1,38 +1,36 @@
 import "./evidence-convergence.css";
 
-// The five public indexes discovery queries, converging into one line of work.
+// The five public indexes discovery queries. Their records meet in EYRA and
+// leave as one line, which continues down the page to the finished paper.
 const SOURCES = ["OpenAlex", "arXiv", "Europe PMC", "Crossref", "Semantic Scholar"];
+const SPREAD = [-34, -20, -7, 6, 19, 33];
 
-export default function EvidenceConvergence({ label, project, caption }) {
+export default function EvidenceConvergence({ label }) {
   return (
-    <figure className="convergence">
-      <svg viewBox="0 0 560 420" role="img" aria-label={label}>
+    <>
+    <figure className="convergence" role="img" aria-label={label}>
+      <svg viewBox="0 0 760 720" aria-hidden="true">
         <defs>
-          <linearGradient id="thread" gradientUnits="userSpaceOnUse" x1="170" y1="0" x2="420" y2="0">
-            <stop offset="0" stopColor="#24AAF3" />
-            <stop offset="1" stopColor="#8B6CFF" />
+          <linearGradient id="thread" gradientUnits="userSpaceOnUse" x1="590" y1="0" x2="380" y2="0">
+            <stop offset="0" stopColor="#24AAF3" stopOpacity=".15" /><stop offset=".5" stopColor="#24AAF3" /><stop offset="1" stopColor="#8B6CFF" />
           </linearGradient>
         </defs>
-        {SOURCES.map((name, index) => {
-          const y = 40 + index * 62;
+        {SOURCES.map((name, source) => {
+          const y = 70 + source * 145;
           return (
             <g key={name}>
-              <text x="0" y={y + 6}>{name}</text>
-              <path pathLength="1" style={{ animationDelay: `${index * 110}ms` }}
-                d={`M178 ${y} C 300 ${y}, 300 164, 408 164`} />
-              <path className="convergence-light" pathLength="1" style={{ animationDelay: `${1.4 + index * 0.7}s` }}
-                d={`M178 ${y} C 300 ${y}, 300 164, 408 164`} />
+              {SPREAD.map((offset, index) => {
+                const d = `M590 ${y + offset * 0.55} C 480 ${y + offset}, 500 ${340 + offset * 1.5}, 360 ${340 + offset * 1.3}`;
+                return <path key={offset} d={d} className={index === source ? "convergence-light" : ""} pathLength="1" style={index === source ? { animationDelay: `${source * 0.9}s` } : undefined} />;
+              })}
+              <text x="602" y={y + 5}>{name}</text>
             </g>
           );
         })}
-        <path pathLength="1" style={{ animationDelay: "700ms" }} d="M456 212 C 456 290, 420 350, 300 368" />
-        <path className="convergence-light" pathLength="1" style={{ animationDelay: "3s" }} d="M456 212 C 456 290, 420 350, 300 368" />
-        <circle cx="456" cy="164" r="62" className="convergence-halo" />
-        <image href={`${import.meta.env.BASE_URL}brand/eyra-runtime-orb.webp`} x="408" y="116" width="96" height="96" />
-        <rect x="70" y="340" width="230" height="56" rx="10" />
-        <text x="185" y="374" textAnchor="middle" className="convergence-project">{project}</text>
       </svg>
-      <figcaption>{caption}</figcaption>
+      <span className="convergence-mark"><img src={`${import.meta.env.BASE_URL}brand/eyra-identity-light.webp`} alt="" width="480" height="162" decoding="async" /></span>
     </figure>
+    <svg className="convergence-out" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0 C 100 75, 0 25, 0 100" /></svg>
+    </>
   );
 }
