@@ -55,6 +55,7 @@ test('without a media server, only an authorized person receives the direct-call
     assert.equal(first.body.transport, 'peer');
     assert.match(first.body.token, /^eylo-meeting-[0-9a-f]{64}$/);
     assert.equal(data.native_status, 'live');
+    assert.equal(data.status, 'in_progress');
     assert.equal((await call('join')).body.token, first.body.token);
     data = { ...data, livekit_started_at: '2027-01-01T00:00:00.000Z' };
     assert.notEqual((await call('join')).body.token, first.body.token, 'a new start uses a new topic');
@@ -65,6 +66,7 @@ test('without a media server, only an authorized person receives the direct-call
     user = owner;
     assert.deepEqual((await call('end')).body, { ended: true });
     assert.equal(data.native_status, 'ended');
+    assert.equal(data.status, 'completed', 'an ended call must leave the upcoming list');
   } finally { globalThis.fetch = previous; }
 });
 
