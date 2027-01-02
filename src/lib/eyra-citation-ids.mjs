@@ -22,6 +22,24 @@ export function checkReportCitationIds(answer, sources) {
   return { valid, invalidIds, citedIds };
 }
 
+// The model sometimes writes "(P1, P3)" or "supported by P6". Put supplied record
+// IDs in brackets so that they are checked and linked like every other citation.
+// Other uses, such as "the P1 receptor", and unknown IDs stay as written.
+const ID = '[PRIF][1-9]\\d{0,2}';
+const ID_LIST = `${ID}(?:\\s*(?:,|;|&|and|και)\\s*${ID})*`;
+const BARE_GROUP = new RegExp(`\\((${ID_LIST})\\)`, 'g');
+const BARE_AFTER = new RegExp(`(?<=(?:^|[^\\p{L}])(?:by|from|per|see|cite|cites|cited|paper|papers|record|records|source|sources|βλ\\.|βλέπε|πηγή|πηγές|άρθρο|άρθρα|μελέτη|μελέτες|εγγραφή|εγγραφές)\\s+)(${ID_LIST})(?![\\p{L}\\p{N}\\]-])`, 'giu');
+
+export function bracketEyraCitations(answer, sources = []) {
+  if (typeof answer !== 'string') return '';
+  const allowed = new Set(uniqueRecords(sources).map(source => source.id));
+  const bracket = (whole, list) => {
+    const ids = list.match(new RegExp(ID, 'g')) || [];
+    return ids.length && ids.every(id => allowed.has(id)) ? `[${ids.join(', ')}]` : whole;
+  };
+  return answer.replace(BARE_GROUP, bracket).replace(BARE_AFTER, bracket);
+}
+
 /**
  * Check reference identifiers, not scientific claim support.
  * Accept individual IDs and comma/semicolon-separated groups of full IDs.

@@ -22,16 +22,8 @@ function OwnedPlanGate({ ownerId, minimum, children }) {
 
   if (!status && !error) return <AccessState loading loadingLabel="Checking your plan access…" />;
   if (error) return <AccessState eyebrow="Access check" title="Plan access could not be verified." description={error} />;
-  if (!status.billing_configured) {
-    return (
-      <>
-        <div className="mx-auto mt-4 max-w-6xl rounded-xl border border-border bg-card/60 px-4 py-2 text-center text-[10px] text-muted-foreground">
-          Paid-plan verification is pending on this deployment; access remains subject to the configured entitlement.
-        </div>
-        {children}
-      </>
-    );
-  }
+  // Nobody can buy a plan while billing is off, so the tools stay open.
+  if (!status.billing_configured) return children;
   if (hasPlan(status.plan, minimum)) return children;
 
   return <AccessState
@@ -41,6 +33,5 @@ function OwnedPlanGate({ ownerId, minimum, children }) {
     description={`Your current plan is ${status.plan}. Access is read from the authenticated billing entitlement stored on your account.`}
     actionHref="/pricing"
     actionLabel="View plans"
-    note={!status.billing_configured ? 'Checkout is not configured on this deployment yet. The pricing page lists the configuration still required.' : undefined}
   />;
 }

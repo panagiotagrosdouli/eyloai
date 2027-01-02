@@ -96,3 +96,12 @@ test('source links must be literal absolute HTTP(S) URLs without parser-repaired
   assert.equal(isSafeEyraSourceUrl('http://publisher.example/paper'), true);
   assert.equal(isSafeEyraSourceUrl('https://publisher.example/a%20b'), true);
 });
+
+test('record IDs written without brackets are linked, other uses of the same text are not', async () => {
+  const { bracketEyraCitations } = await import('../src/lib/eyra-citation-ids.mjs');
+  const sources = ['P1', 'P3', 'P6'].map(id => ({ id, url: `https://example.org/${id}` }));
+  const answer = bracketEyraCitations('| Use | Supported by P6 (survey) |\nFusion helps (P1, P3). Βλ. P1 και P3. Already [P1].', sources);
+  assert.equal(answer, '| Use | Supported by [P6] (survey) |\nFusion helps [P1, P3]. Βλ. [P1, P3]. Already [P1].');
+  assert.deepEqual(checkEyraCitationIds(answer, sources).citedIds.sort(), ['P1', 'P3', 'P6']);
+  for (const text of ['the P1 receptor', 'cited by P53', 'from P1-type cells', '(P9)']) assert.equal(bracketEyraCitations(text, sources), text);
+});

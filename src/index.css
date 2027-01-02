@@ -791,8 +791,9 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 .eylo-app-canvas .eylo-action {
   border-radius: var(--eylo-design-control);
 }
+/* The column is narrow beside the picture on tablets too, so the controls may wrap. */
+.eylo-company-auth .eylo-auth-header { flex-wrap: wrap; gap: .75rem; }
 @media (max-width: 639px) {
-  .eylo-company-auth .eylo-auth-header { flex-wrap: wrap; gap: .75rem; }
   .eylo-company-auth .eylo-auth-card { min-width: 0; }
 }
 

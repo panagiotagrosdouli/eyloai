@@ -9,7 +9,7 @@ import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchOpenAlexInstitu
 import { searchFundingOpportunities } from '@/lib/funding-api';
 import { getPreferenceLocale, loadPreferences, subscribePreferences } from '@/lib/preferences';
 import { getLocalGreeting } from '@/lib/local-greeting';
-import { checkEyraCitationIds } from '@/lib/eyra-citation-ids.mjs';
+import { bracketEyraCitations, checkEyraCitationIds } from '@/lib/eyra-citation-ids.mjs';
 import { buildEyraCommandEvidence, buildEyraCommandPrompt } from '@/lib/eyra-command-evidence.mjs';
 import { retrievalCoverageIncomplete, retrievalCoverageNotice } from '@/lib/eyra-retrieval-coverage.mjs';
 import { buildEvidenceOnlyFallback } from '@/lib/eyra-evidence-fallback.mjs';
@@ -464,7 +464,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
       });
       controller.signal.throwIfAborted();
 
-      const baseAnswer = typeof response === 'string' ? response.trim() : String(response?.text || '').trim();
+      const baseAnswer = bracketEyraCitations(typeof response === 'string' ? response.trim() : String(response?.text || '').trim(), evidence.sources);
       if (!baseAnswer) throw Object.assign(
         new Error('EYRA returned an empty response.'),
         { actions: response?.actions || [] },

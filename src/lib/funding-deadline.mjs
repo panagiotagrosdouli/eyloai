@@ -48,3 +48,9 @@ export function fundingDateSignals(record, now = Date.now()) {
     is_new: opened !== null && opened <= 0 && opened >= -7,
   };
 }
+
+/** EU records carry a full timestamp; people only need its calendar date. */
+export function fundingDeadlineLabel(value) {
+  const text = String(value ?? '').trim();
+  return /^\d{4}-\d{2}-\d{2}T/.test(text) ? text.slice(0, 10) : text;
+}

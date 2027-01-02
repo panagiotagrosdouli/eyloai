@@ -3,6 +3,7 @@ import { EyraOrb } from '@/components/brand/BrandLogo';
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { Loader2, ChevronDown, ChevronUp, X, RefreshCw } from 'lucide-react';
 
 const CACHE_DATE_KEY = 'eyra_briefing_date';
@@ -116,7 +117,7 @@ Sound like a trusted co-founder. Be direct and specific. No fluff.`,
           )}
           {briefing && !loading && (
             <div translate="no" className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-headings:text-sm prose-p:text-foreground/80 prose-li:text-foreground/80 prose-strong:text-primary prose-p:my-1 prose-ul:my-1 prose-headings:mt-3 prose-headings:mb-1.5 text-sm leading-relaxed">
-              <ReactMarkdown>{briefing}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{briefing}</ReactMarkdown>
             </div>
           )}
         </div>

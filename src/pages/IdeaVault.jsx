@@ -9,6 +9,7 @@ import { EyraSectionLabel } from '@/components/eyra/EyraBadge';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { promiseWithTimeout } from '@/lib/promise-timeout';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
@@ -414,7 +415,7 @@ Never invent papers, programs, deadlines, statistics, or URLs.`,
                 <div className="px-5 pb-5 border-t border-border/50 pt-4">
                   <EyraSectionLabel label="EYRA Analysis" className="mb-2" />
                   <div translate="no" className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:text-xs prose-headings:font-semibold prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground prose-headings:mt-2 prose-headings:mb-1 prose-p:my-1 prose-ul:my-1 text-xs">
-                    <ReactMarkdown>{idea.eyra_notes}</ReactMarkdown>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{idea.eyra_notes}</ReactMarkdown>
                   </div>
                 </div>
               )}

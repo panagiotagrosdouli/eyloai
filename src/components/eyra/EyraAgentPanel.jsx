@@ -13,6 +13,7 @@ import { buildAgentNote } from '@/lib/eyra-agent-note.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import { buildEyraAgentEvidence, buildEyraAgentPrompt, eyraAgentFailureMessage, validateEyraAgentAnswer } from '@/lib/eyra-agent-evidence.mjs';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import {
   X, Sparkles, Loader2, FileText, Users, Award, Rocket,
   Brain, RefreshCw, Search, ExternalLink, AlertCircle
@@ -612,7 +613,7 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
                   {noteStatus === 'saved' && <p role="status">Report saved. Open Notes to review it.</p>}
                   {noteStatus === 'uncertain' && <p role="alert">Save could not be confirmed. Check Notes before attempting another save to avoid duplicates.</p>}
                   <EyraAgentTaskDraft key={requestVersion.current} answer={result} kind={activeAgent} query={resultQuery} ownerId={ownerId} operationLock={noteLock} />
-                  <div translate="no"><ReactMarkdown components={{img:()=>null,a:({children})=><span>{children}</span>}}>{result}</ReactMarkdown></div>
+                  <div translate="no"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{img:()=>null,a:({children})=><span>{children}</span>}}>{result}</ReactMarkdown></div>
                   <p className="mt-5 rounded-lg border border-border p-3 text-xs text-muted-foreground">AI interpretation is not scientific verification. For research and funding, consult the original linked sources above before relying on claims, deadlines or eligibility.</p>
                 </div>
               </motion.div>

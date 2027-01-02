@@ -6,6 +6,7 @@ import { promiseWithTimeout } from '@/lib/promise-timeout';
 import { requestResearchCompanion } from '@/lib/research-companion-request.mjs';
 import { Loader2, ChevronDown, ChevronUp, BookOpen } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 /** Read-only research suggestions derived from paper metadata. */
 export default function EyraResearchCompanion({ paper, userInterests = '' }) {
@@ -106,7 +107,7 @@ Keep it brief, specific, and actionable. Do not invent paper titles or researche
         <div className="mt-2 break-words rounded-xl border border-primary/15 bg-primary/5 p-3">
           <p className="mb-2 text-xs leading-5 text-muted-foreground">AI suggestions based on paper metadata, not verified findings. Check the original source.</p>
           <div translate="no" className="prose prose-sm max-w-none prose-headings:text-xs prose-headings:font-semibold prose-headings:text-primary prose-headings:mb-1 prose-headings:mt-2 prose-p:text-muted-foreground prose-li:text-muted-foreground prose-p:my-0.5 prose-ul:my-0.5 text-xs">
-            <ReactMarkdown>{insight}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{insight}</ReactMarkdown>
           </div>
         </div>
       )}
