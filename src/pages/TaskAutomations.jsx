@@ -40,7 +40,7 @@ export default function TaskAutomations() {
     <header className="space-y-2">
       <p className="eylo-eyebrow">Private workspace</p>
       <h1 className="eylo-page-heading">Task automations</h1>
-      <p className="max-w-3xl text-sm text-muted-foreground">Review workflow definitions saved inside your projects and previously confirmed task-creation runs. These are <strong>manual workflows</strong>, not recurring background schedules. Running one requires an explicit confirmation in its project workspace.</p>
+      <p className="max-w-3xl text-sm text-muted-foreground">Turn repeated work into tasks. Give a workflow a daily, weekly or monthly schedule in its project and EYLO adds its tasks to Life for you. Workflows without a schedule run only when you confirm them.</p>
     </header>
     <nav className="flex flex-wrap items-center gap-3">
       <Link className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-secondary" to="/projects">My projects</Link>
@@ -51,6 +51,7 @@ export default function TaskAutomations() {
     {!loading && data && <>
       <div className="flex flex-wrap gap-3 text-sm" aria-label="Saved workflow totals">
         <span className="rounded-lg border border-border px-4 py-3"><strong>{data.totalWorkflows}</strong> saved workflow definitions</span>
+        <span className="rounded-lg border border-border px-4 py-3"><strong>{data.scheduledWorkflows}</strong> scheduled</span>
         <span className="rounded-lg border border-border px-4 py-3"><strong>{data.visibleRuns}</strong> displayed confirmed runs</span>
         <span className="rounded-lg border border-border px-4 py-3"><strong>{data.projects.length}</strong> projects with workflow history</span>
       </div>
@@ -60,7 +61,7 @@ export default function TaskAutomations() {
       {data.unreadableProjects > 0 && <p role="alert" className="text-sm text-destructive">{data.unreadableProjects} project(s) contain invalid workflow records. Open the affected project to review them.</p>}
       {data.projects.length === 0 && <section className="rounded-xl border border-dashed border-border p-8">
         <h2 className="font-semibold">No saved task workflows yet</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Open an existing project, choose Workflow Builder, add task steps and explicitly save them. A confirmed run requires a working task service; if it is not configured, execution may be unavailable. This page only displays saved definitions and recorded runs.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Open a project, choose Workflow Builder, list the task steps and pick a schedule. Save, and the first run appears here.</p>
         <Link className="mt-4 inline-flex min-h-11 items-center text-primary underline" to="/projects">Choose a project</Link>
       </section>}
       <div className="space-y-4">
@@ -72,12 +73,12 @@ export default function TaskAutomations() {
           {project.error && <p className="mt-3 text-sm text-destructive">{project.error}</p>}
           {project.workflows.map(workflow => <article key={workflow.id} className="mt-4 rounded-lg bg-secondary/50 p-4">
             <h3 className="font-semibold">{workflow.title}</h3>
-            <p className="mt-1 text-xs text-muted-foreground">{workflow.steps.length} task steps · Saved definition; not automatically scheduled</p>
+            <p className="mt-1 text-xs text-muted-foreground">{workflow.steps.length} task steps · {workflow.schedule}{workflow.nextRun && ` · Next run ${workflow.nextRun}`}</p>
             <ol className="mt-2 list-inside list-decimal space-y-1 text-sm">{workflow.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
           </article>)}
           {project.runs.length > 0 && <div className="mt-4">
             <h3 className="text-sm font-semibold">Confirmed runs (latest first)</h3>
-            <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{project.runs.map(run => <li key={run.id}>{new Date(run.createdAt).toLocaleString()} · {run.taskCount} created tasks · Run {run.id}</li>)}</ul>
+            <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{project.runs.map(run => <li key={run.id}>{new Date(run.createdAt).toLocaleString()} · {run.scheduled ? 'Scheduled' : 'Manual'} · {run.taskCount} created tasks · Run {run.id}</li>)}</ul>
             <Link className="mt-2 inline-flex min-h-11 items-center text-primary underline" to="/life">Review created tasks in Life</Link>
           </div>}
         </section>)}

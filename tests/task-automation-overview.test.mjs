@@ -74,7 +74,8 @@ test('task automations route exposes the actual hub, never a silent project choo
   assert.match(layout, /label: 'Task automations', path: '\/automations'/);
   assert.match(page, /getUsableSession\(\{ required: true, validate: true \}\)/);
   assert.match(page, /workbench\/workflows/);
-  assert.match(page, /manual workflows/);
+  assert.match(page, /run only when you confirm them/);
+  assert.match(page, /workflow\.nextRun/);
 });
 
 

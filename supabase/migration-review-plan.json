@@ -54,6 +54,7 @@
     "20261227190000_research_intelligence_runs.sql",
     "20261229090000_authorization_hardening.sql",
     "20261230090000_team_creation_visibility.sql",
+    "20270101130000_scheduled_workflows.sql",
     "20270102120000_shared_documents.sql"
   ],
   "files": [
@@ -398,6 +399,12 @@
       "sha256": "a374e03d4f7c3fa12e6453724fb263a8be8737ac5187ba0ad1a49740ae1e9265",
       "classification": "canonical-local-replay",
       "reason": "Lets the owner read a team row during INSERT ... RETURNING so team creation succeeds. Disposable replay only; no hosted migration authorization."
+    },
+    {
+      "name": "20270101130000_scheduled_workflows.sql",
+      "sha256": "066ec54954cb6b08e281239a7009d6d6a6a4bc58d5e1b6d7738af719c5d7b4e3",
+      "classification": "canonical-local-replay",
+      "reason": "Service-only daily runner for owner-scheduled workflows; each run acts as the owner through run_project_task_workflow. Disposable replay only; no hosted migration authorization."
     },
     {
       "name": "20270102120000_shared_documents.sql",

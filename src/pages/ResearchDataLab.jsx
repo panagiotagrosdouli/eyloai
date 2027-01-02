@@ -1,3 +1,4 @@
+import { EYRA_REPLY_TIMEOUT_MS } from '@/lib/eyra-reply-timeout.mjs';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { BarChart3, Database, Download, FileSpreadsheet, LockKeyhole, RotateCcw, Trash2, Upload } from 'lucide-react';
@@ -74,7 +75,7 @@ function BiostatisticsReview({ result, ownerId, confidenceLevel }) {
     const controller = new AbortController();
     request.current = controller;
     setBusy(true); setAnswer(''); setError('');
-    const timer = window.setTimeout(() => controller.abort(), 90000);
+    const timer = window.setTimeout(() => controller.abort(), EYRA_REPLY_TIMEOUT_MS);
     try {
       await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal: controller.signal });
       if (controller.signal.aborted) return;

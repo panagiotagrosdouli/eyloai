@@ -2,7 +2,7 @@
 // read on the reader's own device, so neither the pages nor the request to read
 // them should depend on a third-party CDN.
 import { copyFile, mkdir, readFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 const MODULES = 'node_modules';
 const ASSETS = [
@@ -18,7 +18,7 @@ export function ocrAssetsPlugin() {
   let outDir = 'dist', root = process.cwd();
   return {
     name: 'eylo-ocr-assets',
-    configResolved(config) { root = config.root; outDir = join(config.root, config.build.outDir); },
+    configResolved(config) { root = config.root; outDir = resolve(config.root, config.build.outDir); },
     configureServer(server) {
       server.middlewares.use('/ocr', async (request, response, next) => {
         const asset = ASSETS.find(path => `/${basename(path)}` === String(request.url || '').split('?')[0]);

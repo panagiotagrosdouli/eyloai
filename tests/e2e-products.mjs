@@ -494,6 +494,11 @@ try {
         if (values[tool][key] !== undefined)
           await page.getByLabel(label, { exact: true }).fill(values[tool][key]);
       }
+      if (tool === "workflows") {
+        await page.getByLabel("Run automatically", { exact: true }).selectOption("weekly");
+        await page.getByLabel("First run on", { exact: true }).fill("2099-01-05");
+        await capture("workflow-schedule");
+      }
       await page
         .getByRole("button", { name: "Apply record to draft", exact: true })
         .click();
@@ -532,6 +537,13 @@ try {
           )
           .waitFor();
       }
+      if (tool === "workflows") {
+        assert.equal(tables.projects[0].data.product_workbench.workflows.records[0].schedule, "weekly");
+        await page.goto(`${host}/automations`);
+        await page.getByText("Runs automatically weekly from 2099-01-05", { exact: false }).waitFor();
+        await page.getByText("Next run 2099-01-05", { exact: false }).waitFor();
+        await capture("automations");
+      }
       if (tool === "forms") {
         await page.getByRole("button", { name: "Fill private form" }).click();
         await page
@@ -564,6 +576,9 @@ try {
         ),
         config.title + " mobile overflow",
       );
+      // The status badge must not squeeze the title into a broken column.
+      if (page.viewportSize().width < 640)
+        assert.ok((await page.locator("h1").first().boundingBox()).width > 240, config.title + " title width");
       console.log(
         `PASS fixture: ${config.title} authoring, explicit save/reload and product-specific preview/action.`,
       );

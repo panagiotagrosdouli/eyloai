@@ -188,11 +188,16 @@ export default function VoiceAssistant() {
               <p className="text-[10px] font-bold uppercase tracking-widest text-primary">Spoken synthesis</p>
               <button
                 onClick={() => {
+                  if (!('speechSynthesis' in window)) {
+                    setError('This browser cannot read answers aloud. The written answer is shown below.');
+                    return;
+                  }
+                  window.speechSynthesis.cancel();
                   const text = result.goal_analysis || 'No AI synthesis was returned.';
                   const utterance = new SpeechSynthesisUtterance(text);
                   utterance.lang = voiceLocale;
                   utterance.rate = voiceRate;
-                  window.speechSynthesis?.speak(utterance);
+                  window.speechSynthesis.speak(utterance);
                 }}
                 className="inline-flex items-center gap-1.5 text-xs text-primary"
               >

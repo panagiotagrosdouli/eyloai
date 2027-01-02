@@ -1,3 +1,4 @@
+import { EYRA_REPLY_TIMEOUT_MS } from '@/lib/eyra-reply-timeout.mjs';
 import { workspaceDataError } from '@/lib/workspace-schema-error.mjs';
 import QuizAttemptHistory from '@/components/learning/QuizAttemptHistory.jsx';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -149,7 +150,7 @@ function PrivateQuizGenerator({ ownerId }) {
     setPreviewSourceNoteId(null);
     const controller = new AbortController(); abortRef.current = controller;
     const generatedFromNoteId = sourceNoteId || null;
-    const timeout = setTimeout(() => controller.abort(), 90_000);
+    const timeout = setTimeout(() => controller.abort(), EYRA_REPLY_TIMEOUT_MS);
     try {
       const session = await ownerSession();
       let source = sourceText.trim(); let sourceTitle = 'User-provided study material';

@@ -1,3 +1,4 @@
+import { EYRA_REPLY_TIMEOUT_MS } from './eyra-reply-timeout.mjs';
 import { isProposalPurposeForMode, proposalPurposeGuidance } from './proposal-purpose.mjs';
 import { normalizeDoi } from './citation-verification.mjs';
 import { isSafeLiteratureSourceUrl } from './literature-review-protocol.mjs';
@@ -119,7 +120,6 @@ const MAX_SELECTED_SOURCES = 8;
 const MAX_RETRIES = 1;
 const SEARCH_STRATEGIES = 3;
 const RECORDS_PER_STRATEGY = 8;
-const PROVIDER_TIMEOUT_MS = 45_000;
 const trimText = (value, limit) => String(value || '').trim().slice(0, limit);
 
 export function planAutonomousProposalQueries(plan, discipline) {
@@ -135,7 +135,7 @@ async function boundedProviderCall(fn, input, parentSignal) {
   const abort = () => controller.abort(parentSignal?.reason);
   if (parentSignal?.aborted) abort();
   else parentSignal?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(() => controller.abort(Object.assign(new Error('Provider request timed out.'), { code: 'EYRA_TIMEOUT' })), PROVIDER_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(Object.assign(new Error('Provider request timed out.'), { code: 'EYRA_TIMEOUT' })), EYRA_REPLY_TIMEOUT_MS);
   try {
     return await Promise.race([
       fn({ ...input, signal: controller.signal }),
