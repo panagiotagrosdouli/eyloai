@@ -1,5 +1,5 @@
 import { projectSearchTerms } from '@/lib/home/day-board.mjs';
-import { fundingPromptRecords } from '@/lib/funding-prompt.mjs';
+import { fundingPromptRecords, MAX_RANKED_RECORDS, RANKING_LENGTH_RULE } from '@/lib/funding-prompt.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -119,14 +119,14 @@ SEARCH FOCUS: "${searchFocus}"
 VERIFIED RECORDS:
 ${fundingPromptRecords(verified)}
 
-Return one result for every supplied id. Do not add programs or change factual fields.`,
+${RANKING_LENGTH_RULE} Use only supplied ids. Do not add programs or change factual fields.`,
             response_json_schema: {
               type: 'object',
               properties: {
                 ranked: {
                   type: 'array',
-                  minItems: verified.length,
-                  maxItems: verified.length,
+                  minItems: 0,
+                  maxItems: Math.min(MAX_RANKED_RECORDS, verified.length),
                   items: {
                     type: 'object',
                     properties: {

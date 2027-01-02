@@ -1,4 +1,4 @@
-import { fundingPromptRecords, fundingCoverageNotice } from '@/lib/funding-prompt.mjs';
+import { fundingPromptRecords, fundingCoverageNotice, MAX_RANKED_RECORDS, RANKING_LENGTH_RULE } from '@/lib/funding-prompt.mjs';
 import { fundingDeadlineState } from '@/lib/funding-deadline.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
@@ -150,14 +150,14 @@ OFFICIAL SOURCE: ${sourceResult.source}
 VERIFIED RECORDS:
 ${fundingPromptRecords(verified)}
 
-Return one ranking object for every supplied id. Do not add opportunities or change factual fields. match_score measures relevance to the query, not probability of winning. difficulty is an eligibility/application-complexity assessment.`,
+${RANKING_LENGTH_RULE} Use only supplied ids. Do not add opportunities or change factual fields. match_score measures relevance to the query, not probability of winning. difficulty is an eligibility/application-complexity assessment.`,
           response_json_schema: {
             type: 'object',
             properties: {
               ranked: {
                 type: 'array',
                 minItems: 0,
-                maxItems: verified.length,
+                maxItems: Math.min(MAX_RANKED_RECORDS, verified.length),
                 items: {
                   type: 'object',
                   properties: {

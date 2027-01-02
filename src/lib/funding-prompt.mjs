@@ -29,6 +29,12 @@ export function fundingPromptRecords(items = []) {
   return bounded.map(item => JSON.stringify({ ...item, description: cut(item.description, limit) })).join('\n');
 }
 
+// The model's answer has a small token limit, and the provider rejects an answer
+// that is cut or misses one required record. Rank the best fits only. Records
+// without a ranking stay in the list, marked as unranked.
+export const MAX_RANKED_RECORDS = 15;
+export const RANKING_LENGTH_RULE = `Return at most ${MAX_RANKED_RECORDS} items, best fit first. Keep each match_reason under 20 words.`;
+
 /** What the funding search could not confirm, in the user's words. */
 export function fundingCoverageNotice(meta) {
   if (!meta?.partial_results) return '';
