@@ -1,7 +1,7 @@
 {
   "source_commit": "0f0e6cb7f91729976255f7a1ba97df6cca89d8fb",
   "scope": "Exact-main source mapping refreshed for merged research, proposal, paper intelligence, learning and scientific-analysis code. Structural coverage only; no functional acceptance, hosted staging or production approval. Historical evidence and implementation status remain unchanged.",
-  "product_count": 78,
+  "product_count": 77,
   "public_routes": [
     "/",
     "/academics",
@@ -2155,27 +2155,6 @@
         "tests/analytics-availability.test.mjs"
       ],
       "acceptance": "NOT_RUN"
-    },
-    {
-      "id": 78,
-      "name": "Research Canvas",
-      "implementation_status": "Partially implemented",
-      "declared_routes": [
-        {
-          "path": "/research-canvas",
-          "source": "src/pages/ResearchCanvas.jsx"
-        }
-      ],
-      "source_files": [
-        "src/lib/research-canvas.mjs",
-        "src/lib/product-directory.mjs",
-        "src/pages/ResearchCanvas.jsx"
-      ],
-      "automated_test_files": [
-        "tests/eylo-2030-workflows.test.mjs",
-        "tests/research-canvas.test.mjs"
-      ],
-      "acceptance": "NOT_RUN"
     }
   ],
   "additional_inventory_review": "NOT_RUN",
@@ -2392,6 +2371,12 @@
       "kind": "redirect",
       "purpose": "Opens EYRA on Home",
       "target": "/home"
+    },
+    {
+      "path": "/research-canvas",
+      "source": "src/pages/ResearchCanvas.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Evidence-linked research canvas"
     }
   ],
   "source_inventory_evidence": "docs/release/evidence/2026-12-15-source-inventory-0f0e6cb7.json"
