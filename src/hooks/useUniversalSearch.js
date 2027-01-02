@@ -27,7 +27,7 @@ function readOwnerRecords(ownerId) {
  * adds older records, files, tasks and lessons, a page at a time. Nothing is
  * read while `enabled` is false.
  */
-export default function useUniversalSearch(initialQuery = '', enabled = true) {
+export default function useUniversalSearch(initialQuery = '', { enabled = true } = {}) {
   const { user, status } = useAuth();
   const ownerId = enabled && status === 'authenticated' ? user?.id || '' : '';
   const [query, setQuery] = useState(initialQuery || '');
