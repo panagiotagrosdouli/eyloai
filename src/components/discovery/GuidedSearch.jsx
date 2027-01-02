@@ -71,7 +71,11 @@ export default function GuidedSearch({
     const value = draftTopic.trim();
     if (!value) return;
     // Continue on an open setup searches with what is chosen so far.
-    if (refining && value === topic) { skip(); return; }
+    if (refining && value === topic) {
+      complete(normalizeDiscoveryRequest({ topic: value, level: level || defaultLevel || 'researcher', goal: goal || 'review', recency }));
+      setRefining(false);
+      return;
+    }
     setTopic(value);
     if (autoRefine || isBroad) setRefining(true);
     else complete(normalizeDiscoveryRequest({ topic: value, level: defaultLevel, goal: 'review', recency: 'balanced' }));
@@ -88,7 +92,7 @@ export default function GuidedSearch({
       topic: topic || draftTopic,
       level: level || defaultLevel || 'researcher',
       goal: goal || 'review',
-      recency: recency || 'balanced',
+      recency: 'balanced',
     });
     complete(request);
     setRefining(false);
