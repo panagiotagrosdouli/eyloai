@@ -47,6 +47,7 @@ const STEMS = Object.entries({
   καφε: 'coffee', ζαχαρ: 'sugar', τροφιμ: 'food', διαιτ: 'diet', νηστει: 'fasting', αθλητ: 'athletes', προπονησ: 'training', διαλογισμ: 'meditation', μουσικ: 'music',
   γνωστικ: 'cognitive', προσοχ: 'attention', συναισθημ: 'emotion', μοναξι: 'loneliness', εξαρτησ: 'addiction', συμπεριφορ: 'behavior', κινητρ: 'motivation', επιδοσ: 'performance', παραγωγικοτητ: 'productivity', αναγνωσ: 'reading', εξετασ: 'examination',
   ανιχνευ: 'detection', μετρησ: 'measurement', αποβλητ: 'waste', ανακυκλωσ: 'recycling', πλαστικ: 'plastic', εκπομπ: 'emissions', ανθρακ: 'carbon', ξηρασ: 'drought', πλημμυρ: 'flood', εδαφ: 'soil', φυτ: 'plants', ζωα: 'animals', ζωων: 'animals', ελαιολαδ: 'olive oil',
+  ψυχοθεραπει: 'psychotherapy', οστεοπορωσ: 'osteoporosis', ελλαδ: 'greece', ελληνικ: 'greek', ευρωπ: 'europe', κυπρ: 'cyprus', τεχνητ: 'artificial', νοημοσυν: 'intelligence', κλιματικ: 'climate', αλλαγ: 'change', κοινωνι: 'society', πολεμ: 'war', πολεοδομ: 'urban planning', πολη: 'cities', πολεων: 'urban', στεγασ: 'housing', αρχιτεκτον: 'architecture', τεχν: 'art', λογοτεχν: 'literature', θρησκ: 'religion', οικογεν: 'family',
   τηλεργασι: 'remote work', εργασι: 'work', ανεργι: 'unemployment', πληθωρισμ: 'inflation', φτωχει: 'poverty', εισοδημ: 'income', δημοκρατι: 'democracy', εκλογ: 'elections', παραπληροφορησ: 'misinformation', εμπιστοσυν: 'trust', διαδικτυ: 'internet',
 }).sort(([left], [right]) => right.length - left.length);
 
@@ -54,6 +55,8 @@ const GREEK_STOP = new Set(('ο η το οι τα του της των τον τ
   + 'ειναι ηταν εχει εχουν εχω υπαρχει υπαρχουν μπορει μπορεις μπορω θελω θελεις πρεπει κανει κανω ενα μια ενας εναν μιας ενος δυο τρεις τρια αυτο αυτη αυτα αυτες αυτος μου σου μας σας τους τις '
   + 'απαντησε απαντηση εξηγησε εξηγησ πες δειξε δωσε βρες γραψε κανε ψαξε αναζητησε συγκρινε περιεγραψε συνοψισε βοηθησε παρακαλω προτασεις προταση λογια συντομα αναλυτικα απλα ελληνικα αγγλικα σχετικα σχετικες σχετικη προσφατες προσφατα προσφατη νεες νεα '
   + 'βελτιωνει βελτιωνουν βελτιωσει βοηθα βοηθαει βοηθουν μειωνει μειωνουν μειωσει αυξανει αυξανουν αυξησει επηρεαζει επηρεαζουν επηρεασει προκαλει προκαλουν συνδεεται συνδεονται σχετιζεται σχετιζονται σχεση ρολος ρολο αλλαζει αλλαζουν λειτουργει λειτουργουν χρησιμοποιουμε χρησιμοποιειται χρηση μεταξυ αναμεσα καλυτερη καλυτερο καλυτερα καλυτερος καλυτερες αποτελεσματικη αποτελεσματικο αποτελεσματικα αποτελεσματικες '
+  + 'γραψω γραψει γραφω εργασια εργασιεσ πτυχιακη διπλωματικη ξεκινησω ξεκιναω αρχισω χρειαζομαι ψαχνω κανεις φτιαξε φτιαξω θελει περιληψη ευρηματα ευρηματων αποτελεσματα αποτελεσματων ποσο ποσα ποσοι ποσες πηγη πηγες πηγων πινακα πινακας πινακες μικρο μεγαλο '
+  + 'κενα κενο υπαρξη τελευταια τελευταιες τελευταιων προσφατων βασικα βασικες κυρια κυριες κατι καποια καποιες καποιο λιγα λιγες επισης ακομα ακομη τοτε οταν οπου ποσοστο δυνατον αληθεια ισχυει πραγματι σημερα βρεις '
   + 'λεει λενε δειχνουν δειχνει αναφερουν ξερουμε γνωριζουμε πιο πολυ ολα ολες καλα').split(' '));
 
 const plain = value => String(value || '').toLocaleLowerCase('el').normalize('NFD').replace(/\p{M}/gu, '').replace(/ς/gu, 'σ');
@@ -63,6 +66,36 @@ const STEM_KEYS = STEMS.map(([stem, english]) => [plain(stem), english]);
 /** @type {Array<{ pattern: RegExp, english: string }>} */
 const PHRASE_KEYS = PHRASES.map(([pattern, english]) => ({ pattern: new RegExp(`(?<!\\p{L})(?:${pattern.replace(/ς/gu, 'σ')})\\p{L}*`, 'gu'), english }));
 
+
+// Greek typed with Latin letters has no single spelling. Both sides are reduced
+// to how they sound, so "ypnos", "upnos" and "ipnos" all meet "ύπνος".
+const collapse = value => value.replace(/(.)\1+/g, '$1');
+const greekSound = value => collapse(plain(value).replace(/ου/g, 'U').replace(/ει|οι|υι/g, 'i').replace(/αι/g, 'e').replace(/([αε])υ/g, '$1v').replace(/μπ/g, 'b').replace(/ντ/g, 'd').replace(/γ[κγ]/g, 'g')
+  .replace(/[α-ω]/g, letter => ({ α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: 'T', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'X', ο: 'o', π: 'p', ρ: 'r', σ: 's', τ: 't', υ: 'i', φ: 'f', χ: 'X', ψ: 'P', ω: 'o' })[letter]));
+const latinSound = (value, th) => collapse(value.toLowerCase().replace(/8/g, 'T').replace(/th/g, th).replace(/ch|ks|x|3/g, 'X').replace(/ph/g, 'f').replace(/ps/g, 'P').replace(/ou/g, 'U').replace(/ei|oi/g, 'i').replace(/ai/g, 'e').replace(/([ae])[uy]/g, '$1v')
+  .replace(/mp/g, '\u0001').replace(/b/g, 'v').replace(/\u0001/g, 'b').replace(/nt/g, 'd').replace(/g[kg]/g, 'g').replace(/[hyu]/g, 'i').replace(/w/g, 'o').replace(/c/g, 'k').replace(/j/g, 'X'));
+const SOUND_STEMS = STEM_KEYS.map(([stem, english]) => [greekSound(stem), english]).filter(([sound]) => sound.length > 2).sort(([left], [right]) => right.length - left.length);
+const SOUND_STOP = new Set([...STOP_KEYS, 'αρθρα', 'αρθρο', 'μελετη', 'μελετεσ', 'ερευνα', 'ερευνεσ'].map(greekSound));
+// Small words that Greek has and English, Spanish, French and Italian questions do not.
+const GREEKLISH_MARK = /^(?:kai|gia|pws|stin|sthn|stis|stous|toys|tous|einai|eine|poia|poio|poies|poy|pou|apo|mou|moy|sou|soy|thn|tin|tis|ths|twn|ston|stous|stoys|8elw|thelw|thelo|vres|bres|epireazei|ephreazei|boithaei|voithaei|veltiwnei|beltiwnei|meletes|erevnes|ereunes|arthra)$/i;
+
+function greeklishTopicTerms(content, known) {
+  const words = String(content || '').match(/[\p{L}\p{N}][\p{L}\p{N}-]*/gu) || [];
+  if (words.filter(word => GREEKLISH_MARK.test(word)).length < 2) return null;
+  const terms = [];
+  let missed = 0;
+  for (const word of words) {
+    const generic = known(word.toLowerCase());
+    if (generic) { terms.push(generic); continue; }
+    // "th" is theta for some writers and "τη" for others.
+    const sounds = [latinSound(word, 'ti'), latinSound(word, 'T')];
+    if (sounds[0].length < 3 || /^\d+$/.test(word) || sounds.some(sound => SOUND_STOP.has(sound)) || GREEKLISH_MARK.test(word)) continue;
+    const match = SOUND_STEMS.find(([stem]) => sounds.some(sound => sound.startsWith(stem)));
+    if (match) terms.push(match[1]); else missed += 1;
+  }
+  return !terms.length || missed >= terms.length ? null : [...new Set(terms.join(' ').split(/\s+/))].join(' ');
+}
+
 /**
  * English topic terms of a question written in Greek, or null when the text has
  * no Greek or too little of its topic is covered to replace the original words.
@@ -71,13 +104,14 @@ const PHRASE_KEYS = PHRASES.map(([pattern, english]) => ({ pattern: new RegExp(`
  */
 export function greekTopicTerms(content, known = () => undefined) {
   let text = plain(content);
-  if (!/\p{Script=Greek}{3,}/u.test(text)) return null;
+  if (!/\p{Script=Greek}{3,}/u.test(text)) return greeklishTopicTerms(content, known);
   for (const { pattern, english } of PHRASE_KEYS) text = text.replace(pattern, ` ${english} `);
   const words = text.match(/[\p{L}\p{N}][\p{L}\p{N}-]*/gu) || [];
   const terms = [];
   let topical = 0;
   let missed = 0;
   for (const word of words) {
+    if (/^\d{1,2}$/.test(word)) continue;
     if (!isGreek(word)) { terms.push(word); topical += 1; continue; }
     if (word.length < 3 || STOP_KEYS.has(word)) continue;
     const generic = known(word);

@@ -92,7 +92,7 @@ export function shouldRetrieve(content, mode) {
 const KNOWN_GREEK = new Map([...GREEK_TO_ENGLISH].map(([word, english]) => [word.replace(/ς/gu, 'σ'), english]));
 
 export function compactQuery(content, workspaceContext) {
-  const topic = greekTopicTerms(content, word => KNOWN_GREEK.get(word));
+  const topic = greekTopicTerms(content, word => KNOWN_GREEK.get(word) || GREEKLISH_TO_ENGLISH.get(word));
   if (topic) return topic.slice(0, 280);
   const tokens = normalizedText(content).match(/[\p{L}\p{M}]+/gu) || [];
   const expansions = [...new Set(tokens.flatMap(token => {

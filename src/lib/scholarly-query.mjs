@@ -56,6 +56,17 @@ const REQUEST_WORDS = new Set((
   "sentence sentences brief briefly short simple recent latest paper papers article articles literature publication publications " +
   "studies research evidence review reviews question questions between there any some"
 ).split(" "));
+// How a question connects its topics. Most records on the topic phrase it another way.
+const LINKING_WORDS = new Set((
+  "effect effects affect affects affected impact impacts influence influences improve improves improving improved help helps cause causes " +
+  "increase increases increased decrease decreases decreased reduce reduces reduced role relationship related versus compared"
+).split(" "));
+/** The words a record must share with a query. Never empty when the query has words. */
+export function topicWords(terms) {
+  const topic = terms.filter((term) => !REQUEST_WORDS.has(term) && !/^\d{1,2}$/.test(term));
+  const core = topic.filter((term) => !LINKING_WORDS.has(term));
+  return core.length > 1 ? core : topic.length ? topic : terms;
+}
 export function buildScholarlyQuery(provider, query) {
   const exact = provider === 'europe_pmc' ? exactEuropePmcQuery(query) : '';
   if (exact) return exact;
@@ -63,8 +74,7 @@ export function buildScholarlyQuery(provider, query) {
   if (!terms.length) return query;
   if (provider === "crossref") return terms.join(" ");
   if (!["arxiv", "europe_pmc"].includes(provider)) return query;
-  const topic = terms.filter((term) => !REQUEST_WORDS.has(term));
-  return (topic.length ? topic : terms)
+  return topicWords(terms)
     .map((term) => {
       const alternatives =
         Object.hasOwn(ALTERNATIVES, term) &&
