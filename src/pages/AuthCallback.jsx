@@ -64,7 +64,7 @@ export default function AuthCallback() {
   if (error) {
     return (
       <AuthLayout icon={ShieldCheck} title="Sign-in was not completed" subtitle="Your workspace was not opened and no research data was changed.">
-        <div role="alert" className="rounded-xl border border-red-400/15 bg-red-400/[0.06] p-4 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-xl border border-red-400/15 bg-red-400/[0.06] p-4 text-sm leading-6 text-red-700 dark:text-red-100">
           {error}
         </div>
         <Button type="button" className="mt-5 h-12 w-full font-semibold" onClick={() => navigate('/login', { replace: true })}>
@@ -76,8 +76,8 @@ export default function AuthCallback() {
 
   return (
     <AuthLayout icon={ShieldCheck} title="Opening your workspace" subtitle="Verifying the secure session and restoring your original destination.">
-      <div className="flex items-center gap-4 rounded-xl border border-cyan-300/15 bg-cyan-300/[0.05] p-4 text-sm text-slate-300" aria-live="polite">
-        <Loader2 className="h-5 w-5 shrink-0 animate-spin text-cyan-300" aria-hidden="true" />
+      <div className="flex items-center gap-4 rounded-xl border border-cyan-300/15 bg-cyan-300/[0.05] p-4 text-sm text-slate-700 dark:text-slate-300" aria-live="polite">
+        <Loader2 className="h-5 w-5 shrink-0 animate-spin text-cyan-800 dark:text-cyan-300" aria-hidden="true" />
         <p>Completing sign-in…</p>
       </div>
     </AuthLayout>

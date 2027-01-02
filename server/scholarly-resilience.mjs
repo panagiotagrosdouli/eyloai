@@ -1,4 +1,5 @@
 // Bounded, per-runtime protection. Distributed client quotas are a separate gate.
+const TURN_POLL_MS = 50;
 const GAPS = { semantic_scholar: 1000, arxiv: 3000, europe_pmc: 100 };
 export function providerMinimumGap(provider, query = '', env = process.env) {
   if (provider.startsWith('openalex_')) {
@@ -65,7 +66,7 @@ export function createScholarlyResilience({ now = Date.now, sleep = (ms, signal)
 
   return {
     reset() { cache.clear(); providers.clear(); inFlight.clear(); bytes = 0; },
-    async execute(provider, key, operation, { signal, minGapMs } = /** @type {{signal?: AbortSignal, minGapMs?: number}} */ ({})) {
+    async execute(provider, key, operation, { signal, minGapMs, maxWaitMs = 0 } = /** @type {{signal?: AbortSignal, minGapMs?: number, maxWaitMs?: number}} */ ({})) {
       signal?.throwIfAborted();
       const gapMs = Number.isFinite(minGapMs) && minGapMs >= 0 ? minGapMs : providerMinimumGap(provider);
       const cached = cache.get(key);
@@ -75,6 +76,13 @@ export function createScholarlyResilience({ now = Date.now, sleep = (ms, signal)
       const group = provider.startsWith('openalex_') ? 'openalex' : provider;
       const state = providers.get(group) || { failures: 0, until: 0, nextStartAt: 0, busy: false, status: 503 };
       providers.set(group, state);
+      // One page asks the same index for papers, authors and institutions at
+      // once. Let each request take its turn; refuse only when the wait is over.
+      const waitUntil = now() + maxWaitMs;
+      while (state.busy && state.until <= now() && now() < waitUntil) {
+        await sleep(Math.min(TURN_POLL_MS, waitUntil - now()), signal);
+        if (inFlight.has(key)) return waitForSharedResult(inFlight.get(key), signal);
+      }
       if (state.until > now()) return blocked(state.status, Math.ceil((state.until - now()) / 1000), 'SOURCE_COOLDOWN');
       if (state.busy) return { ...blocked(429, 1, 'SOURCE_BUSY'), coordinationBusy: true };
       state.busy = true;

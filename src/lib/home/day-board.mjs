@@ -1,5 +1,6 @@
 // What a researcher needs in the morning, read from their own rows. Nothing is estimated.
 import { scholarlyQueryTerms } from '../scholarly-query.mjs';
+import { isTemplateGoal } from '../project-template-goals.mjs';
 
 const text = value => (typeof value === 'string' ? value.trim() : '');
 const DAY = /^\d{4}-\d{2}-\d{2}/;
@@ -26,7 +27,7 @@ export function buildDay({ tasks = [], meetings = [] } = {}, now = new Date()) {
 /** The few words of a project's question worth sending to a public index, or an empty string. */
 export function projectSearchTerms(project) {
   const from = value => scholarlyQueryTerms(text(value)).filter(term => term.length > 2 && !FILLER.has(term)).slice(0, 6);
-  const goal = from(project?.goal);
+  const goal = isTemplateGoal(project?.goal) ? [] : from(project?.goal);
   return (goal.length >= 2 ? goal : from(project?.title)).join(' ');
 }
 

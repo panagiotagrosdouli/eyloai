@@ -47,6 +47,15 @@ export function scholarlyQueryTerms(query) {
     ),
   ].filter((term) => !STOP.has(term));
 }
+// arXiv and Europe PMC require every term. Words that only phrase the request
+// ("explain", "find papers about") appear in almost no record, so one of them
+// turned a good question into an empty result.
+const REQUEST_WORDS = new Set((
+  "what which how why when where who is are was were be do does did can could should would will has have i me my we our you your it its " +
+  "to by at as about please explain describe define tell show find search give list compare summarize summarise answer write " +
+  "sentence sentences brief briefly short simple recent latest paper papers article articles literature publication publications " +
+  "studies research evidence review reviews question questions between there any some"
+).split(" "));
 export function buildScholarlyQuery(provider, query) {
   const exact = provider === 'europe_pmc' ? exactEuropePmcQuery(query) : '';
   if (exact) return exact;
@@ -54,7 +63,8 @@ export function buildScholarlyQuery(provider, query) {
   if (!terms.length) return query;
   if (provider === "crossref") return terms.join(" ");
   if (!["arxiv", "europe_pmc"].includes(provider)) return query;
-  return terms
+  const topic = terms.filter((term) => !REQUEST_WORDS.has(term));
+  return (topic.length ? topic : terms)
     .map((term) => {
       const alternatives =
         Object.hasOwn(ALTERNATIVES, term) &&

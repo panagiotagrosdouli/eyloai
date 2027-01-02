@@ -94,7 +94,7 @@ Respond as JSON:
         This is a conditional planning scenario. Its score is an AI plausibility estimate, not a statistical probability.
       </div>
       {simulationError && (
-        <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">
+        <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-300">
           {simulationError}
         </div>
       )}

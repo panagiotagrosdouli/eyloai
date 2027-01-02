@@ -21,7 +21,7 @@ function emptyOrThrow(error, options = {}) {
 function isIndividualResearcherName(value) {
   const name = String(value || '').replace(/\s+/g, ' ').trim();
   if (!name || name.split(' ').length > 7) return false;
-  return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group)\b/i.test(name);
+  return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group|services?|partnerships?|platform|alliance|council|agency|ministry|federation|union|group|team|hub|forum|observatory|college|school|hospital|clinic|company|ltd|inc|gmbh|in|and|for|of|the)\b/i.test(name);
 }
 
 // Some indexes carry publication dates in the future; a "new" paper must already be out.
@@ -340,7 +340,7 @@ export async function searchOpenAlexInstitutions(query, limit = 6, strictOptions
     const res = await fetchResearchSource('openalex_institutions', query, limit, 'relevance', directUrl, strictOptions);
     if (!res.ok) throw new Error(`OpenAlex institution request failed: ${res.status}`);
     const data = await res.json();
-    return (data.results || []).map(i => ({
+    const byName = (data.results || []).map(i => ({
       id: i.id,
       name: i.display_name,
       type: i.type || 'institution',
@@ -351,6 +351,13 @@ export async function searchOpenAlexInstitutions(query, limit = 6, strictOptions
       image_url: i.image_url || '',
       url: i.homepage_url || `https://openalex.org/institutions/${i.id?.split('/').pop()}`,
     }));
+    // The index matches institution names only. For a topic, show where the
+    // authors of the matching papers work instead of an empty list.
+    if (!byName.length && strictOptions.publicationFallback === true) {
+      const people = await searchResearchPeopleByPublications(query, 25, strictOptions);
+      return combineInstitutions([], people, limit);
+    }
+    return byName;
   } catch (error) {
     return emptyOrThrow(error, strictOptions);
   }

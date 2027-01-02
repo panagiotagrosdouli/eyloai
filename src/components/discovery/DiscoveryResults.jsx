@@ -609,12 +609,12 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
       </div>
 
       {results.retrieval_warning && (
-        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs leading-5 text-amber-300">
+        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs leading-5 text-amber-800 dark:text-amber-300">
           {results.retrieval_warning} The verified records that did load remain available below.
         </div>
       )}
       {results.ai_status === 'failed' && (
-        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-300">
+        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
           Verified source records are available, but EYRA analysis did not complete: {results.ai_error}
         </div>
       )}
@@ -624,7 +624,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
         </div>
       )}
       {results.evidence_review_warning && (
-        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs leading-5 text-amber-300">
+        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs leading-5 text-amber-800 dark:text-amber-300">
           {results.evidence_review_warning}
         </div>
       )}
@@ -632,14 +632,14 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
         <div role="status" className="mb-4 rounded-xl border border-border bg-secondary/20 px-4 py-3 text-xs leading-5 text-muted-foreground">
           EYRA performed a separate AI review of cited abstract excerpts: {results.evidence_review.claims_retained} of {results.evidence_review.claims_checked} claims passed. This does not establish scientific truth. Confirm findings against original full-text studies.
           {Number(results.evidence_review.claims_with_conflicting_evidence) > 0 && (
-            <span className="mt-1 block text-amber-300">
+            <span className="mt-1 block text-amber-800 dark:text-amber-300">
               EYRA withheld {results.evidence_review.claims_with_conflicting_evidence} claim{results.evidence_review.claims_with_conflicting_evidence === 1 ? '' : 's'} after its reviewer found conflicting passages in cited abstracts. This flags disagreement; it does not resolve which result is correct.
             </span>
           )}
         </div>
       )}
       {results.funding_error && (
-        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-300">
+        <div role="status" className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
           Research records loaded. Funding retrieval did not complete: {results.funding_error}
         </div>
       )}

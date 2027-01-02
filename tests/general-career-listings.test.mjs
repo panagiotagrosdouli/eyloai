@@ -92,7 +92,7 @@ test('general listings disclose a provider failure while serving the available f
     await handler({ method: 'GET', headers: { origin: 'https://panagiotagrosdouli.github.io' }, query: {} }, response);
     assert.equal(response.statusCode, 200);
     assert.equal(response.body.items.length, 1);
-    assert.deepEqual(response.body.failed_sources, ['Arbeitnow UK', 'Remotive']);
+    assert.deepEqual(response.body.failed_sources, ['Arbeitnow UK', 'Remotive', 'University of Nottingham', 'University of Southampton', 'University of Leeds']);
     assert.equal(response.headers['Access-Control-Allow-Origin'], 'https://panagiotagrosdouli.github.io');
     assert.match(response.headers['Cache-Control'], /s-maxage/);
   } finally {
@@ -108,7 +108,7 @@ test('general listings return an error when every provider fails', async () => {
   try {
     await handler({ method: 'GET', headers: {}, query: {} }, response);
     assert.equal(response.statusCode, 502);
-    assert.deepEqual(response.body.failed_sources, ['Arbeitnow Europe', 'Arbeitnow UK', 'Remotive']);
+    assert.deepEqual(response.body.failed_sources, ['Arbeitnow Europe', 'Arbeitnow UK', 'Remotive', 'University of Nottingham', 'University of Southampton', 'University of Leeds']);
   } finally {
     globalThis.fetch = previousFetch;
   }
@@ -142,7 +142,7 @@ test('malformed Arbeitnow payloads are reported as failed sources while Remotive
     const response = createResponse();
     await handler({ method: 'GET', headers: {}, query: {} }, response);
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.body.failed_sources, ['Arbeitnow Europe', 'Arbeitnow UK']);
+    assert.deepEqual(response.body.failed_sources, ['Arbeitnow Europe', 'Arbeitnow UK', 'University of Nottingham', 'University of Southampton', 'University of Leeds']);
     assert.equal(response.body.items[0].published_at, '2026-11-14');
   } finally { globalThis.fetch = previousFetch; }
 });
@@ -178,6 +178,6 @@ test('Arbeitnow filters expired listings and isolates malformed records without 
     assert.equal(response.body.items[1].published_at, '');
     assert.equal(response.body.items[1].deadline, '');
     assert.equal(response.body.items[2].published_at, '');
-    assert.deepEqual(response.body.failed_sources, ['Arbeitnow UK', 'Remotive']);
+    assert.deepEqual(response.body.failed_sources, ['Arbeitnow UK', 'Remotive', 'University of Nottingham', 'University of Southampton', 'University of Leeds']);
   } finally { globalThis.fetch = previousFetch; }
 });

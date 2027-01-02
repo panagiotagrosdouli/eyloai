@@ -1,5 +1,6 @@
 import { applyCors } from '../src/lib/api-cors.mjs';
 import { classifyRemotiveLocation, isCareerDeadlineExpired, normalizeRemotiveItem, parseRemotiveSnapshot, plainText } from '../src/lib/remotive-feed.mjs';
+import { loadUniversityJobs } from './university-jobs.mjs';
 const FEEDS = [
   { source: 'Arbeitnow Europe', url: 'https://www.arbeitnow.com/api/job-board-api?page=1', region: 'Europe' },
   { source: 'Arbeitnow UK', url: 'https://www.arbeitnow.co.uk/api/job-board-api?page=1', region: 'United Kingdom' },
@@ -109,14 +110,15 @@ export default async function handler(request, response) {
     }),
     loadRemotiveJobs(),
   ];
-  const results = await Promise.allSettled(requests);
-  const items = results.flatMap((result, index) => result.status !== 'fulfilled'
+  const [results, universities] = await Promise.all([Promise.allSettled(requests), loadUniversityJobs()]);
+  const generalItems = results.flatMap((result, index) => result.status !== 'fulfilled'
     ? []
     : index === FEEDS.length ? result.value.items.map(item => ({
       ...item,
       snapshot_retrieved_at: result.value.retrieved_at,
       snapshot_is_stale: result.value.age_hours > 48,
     })) : result.value);
+  const items = [...generalItems, ...universities.items];
   const remoteSnapshotResult = results[FEEDS.length];
   let remotiveSnapshotAt = null;
   let remotiveSnapshotAgeHours = null;
@@ -126,7 +128,14 @@ export default async function handler(request, response) {
     remotiveSnapshotAgeHours = remoteSnapshotResult.value.age_hours;
     remotiveSnapshotIsStale = remotiveSnapshotAgeHours > 48;
   }
-  const failed = results.flatMap((result, index) => result.status === 'rejected' ? [sourceNames[index]] : []);
+  const failed = [
+    ...results.flatMap((result, index) => result.status === 'rejected' ? [sourceNames[index]] : []),
+    ...universities.failed,
+  ];
+  results.forEach((result, index) => {
+    // Our own fixed source name and status text only; no query is sent here.
+    if (result.status === 'rejected') console.warn('Career feed failed', { source: sourceNames[index], reason: String(result.reason?.message || result.reason?.name || 'unknown').slice(0, 120) });
+  });
   if (!items.length) {
     return response.status(502).json({
       error: 'Free general career listings are temporarily unavailable.',
@@ -136,7 +145,7 @@ export default async function handler(request, response) {
 
   response.setHeader('Cache-Control', 'public, s-maxage=21600, stale-while-revalidate=43200');
   return response.status(200).json({
-    source: 'Arbeitnow and Remotive',
+    source: 'Arbeitnow, Remotive and university vacancy feeds',
     coverage: ['Europe', 'United Kingdom', 'global remote roles subject to each listing’s location rules'],
     retrieved_at: new Date().toISOString(),
     attribution_url: 'https://www.arbeitnow.com/',

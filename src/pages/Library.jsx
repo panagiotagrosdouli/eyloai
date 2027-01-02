@@ -439,7 +439,7 @@ export default function Library() {
                         <div className="mb-1.5 flex flex-wrap items-center gap-2">
                           {p.source && <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">{p.source}</span>}
                           {p.year && <span className="text-xs text-muted-foreground">{p.year}</span>}
-                          {p.open_access && <span className="text-xs text-emerald-300">Open access</span>}
+                          {p.open_access && <span className="text-xs text-emerald-800 dark:text-emerald-300">Open access</span>}
                         </div>
                         <h4 className="premium-publication-title font-semibold text-sm text-foreground">{p.title}</h4>
                         {p.authors && <p className="text-xs text-muted-foreground mt-1">{p.authors}</p>}

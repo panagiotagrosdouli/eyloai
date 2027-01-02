@@ -1,6 +1,7 @@
 import { fundingDateSignals } from '../src/lib/funding-deadline.mjs';
 import { grantsSearchRows, euSearchRows } from '../src/lib/funding-provider-envelope.mjs';
 import { isSafeFundingSourceUrl } from '../src/lib/funding-comparison.mjs';
+import { plainText } from '../src/lib/remotive-feed.mjs';
 import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 const GRANTS_SEARCH_URL = 'https://api.grants.gov/v1/api/search2';
@@ -19,19 +20,6 @@ async function authenticate(authorization) {
     signal: AbortSignal.timeout(8_000),
   });
   return authResponse.ok;
-}
-
-function plainText(value = '') {
-  return String(value)
-    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 function moneyRange(record = {}) {
@@ -251,6 +239,7 @@ export default async function handler(request, response) {
       source_url: 'https://www.grants.gov/search-grants',
       retrieved_at: new Date().toISOString(),
       hit_count: items.length,
+      unavailable_sources: providers.flatMap((result, index) => result.status === 'rejected' ? [index === 0 ? 'Grants.gov' : 'EU Funding & Tenders Portal'] : []),
       partial_results: failures > 0 || (providers[1].status === 'fulfilled' && providers[1].value.partial),
       items,
     });

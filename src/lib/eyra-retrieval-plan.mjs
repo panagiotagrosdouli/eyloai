@@ -1,3 +1,5 @@
+import { greekTopicTerms } from './greek-research-terms.mjs';
+
 /** Pure multilingual retrieval planner; never treats workspace text as evidence. */
 const RESEARCH_QUERY_TERMS = /(?:\bpapers?\b|\barticles?\b|\bliterature\b|\bevidence\b|\bstud(?:y|ies)\b|\bresearch(?:\s+gap)?\b|\bmethods?\b|\bmethodology\b|\bcitations?\b|\bpublications?\b|\bdoi\b|systematic review|δημοσιευ|βιβλιογραφ|ερευν|μελετ|μεθοδολογ|επιστημονικ|\barthr|\bdimosiev|\berevn|\bmelet|\bmethodolog|\bvivliograph|\bapodeix)/u;
 const CLINICAL_EXPERIMENTAL_TERMS = /(?:\bclinical\s+(?:trials?|studies|evidence|research)\b|\brandomi[sz]ed\s+(?:controlled\s+)?trials?\b|\bcontrolled\s+trials?\b|\bintervention\s+studies\b|\bexperimental\s+(?:studies|research|methodology)\b|\bcontrolled\s+experiments?\b|\blaboratory\s+experiments?\b|\blab\s+experiments?\b|\bclinical\s+research\b|κλινικ\p{L}*|τυχαιοποι\p{L}*|ελεγχομεν\p{L}*|παρεμβατικ\p{L}*|πειραματικ\p{L}*|πειραμα\p{L}*|δοκιμ\p{L}*|\bklin\w*|\bdokim\w*|\bpeiram\w*|\bparemvas\w*|\btyxaiopo\w*|\btixaiopo\w*)/u;
@@ -87,7 +89,11 @@ export function shouldRetrieve(content, mode) {
   return { funding, people, papers };
 }
 
+const KNOWN_GREEK = new Map([...GREEK_TO_ENGLISH].map(([word, english]) => [word.replace(/ς/gu, 'σ'), english]));
+
 export function compactQuery(content, workspaceContext) {
+  const topic = greekTopicTerms(content, word => KNOWN_GREEK.get(word));
+  if (topic) return topic.slice(0, 280);
   const tokens = normalizedText(content).match(/[\p{L}\p{M}]+/gu) || [];
   const expansions = [...new Set(tokens.flatMap(token => {
     const expansion = GREEKLISH_TO_ENGLISH.get(token) || GREEK_TO_ENGLISH.get(token);
