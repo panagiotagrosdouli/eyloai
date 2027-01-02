@@ -24,7 +24,7 @@ Source mapping only. No hosted acceptance. See [machine-readable dependencies an
 | PDT-018 | EYLO Document Editor | /documents/new | src/pages/DocumentEditor.jsx | Partially implemented | NOT_RUN |
 | PDT-019 | EYLO Presentations | /pitchdeck | src/pages/PitchDeckBuilder.jsx | Partially implemented | NOT_RUN |
 | PDT-020 | EYLO Spreadsheets | /tools/spreadsheets | src/pages/ProductTools.jsx | Partially implemented | NOT_RUN |
-| PDT-021 | EYLO Universal Search | /workspace/search | src/pages/UniversalSearch.jsx | Partially implemented | NOT_RUN |
+| PDT-021 | EYLO Universal Search | /workspace/search | src/pages/WorkspaceSearch.jsx | Partially implemented | NOT_RUN |
 | PDT-022 | EYLO Translate | /tools/translate | src/pages/ProductTools.jsx | Partially implemented | NOT_RUN |
 | PDT-023 | EYLO Knowledge Graph | /knowledge-graph | src/pages/ResearchKnowledgeGraph.jsx | Partially implemented | NOT_RUN |
 | PDT-024 | EYLO Agent | /home?eyra=open | src/pages/Home.jsx | Partially implemented | NOT_RUN |
