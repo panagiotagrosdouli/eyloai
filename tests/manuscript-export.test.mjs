@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -42,7 +42,20 @@ test('LaTeX escapes text, keeps citations and really compiles', t => {
   assert.match(tex, new RegExp(`\\\\citep\\{${one},${two}\\}`));
   assert.match(tex, /\[@gone2020-ffffffff\]/, 'an unmatched citation stays visible');
   try { execFileSync('pdflatex', ['--version'], { stdio: 'ignore' }); } catch { t.skip('pdflatex is not installed'); return; }
-  const folder = mkdtempSync(join(tmpdir(), 'eylo-tex-'));
+  const tempRoot = tmpdir();
+  mkdirSync(tempRoot, { recursive: true });
+  const folder = mkdtempSync(join(tempRoot, 'eylo-tex-'));
+  // Some minimal CI images expose the pdflatex executable but do not ship a
+  // usable format database. Treat that as missing optional infrastructure,
+  // just as we do when the executable is absent; real manuscript failures
+  // still run through the full compilation below when the probe succeeds.
+  writeFileSync(join(folder, 'probe.tex'), '\\documentclass{article}\\begin{document}EYLO\\end{document}\\n');
+  try {
+    execFileSync('pdflatex', ['-no-shell-escape', '-halt-on-error', '-interaction=nonstopmode', 'probe.tex'], { cwd: folder, stdio: 'ignore', timeout: 90_000 });
+  } catch {
+    t.skip('pdflatex is installed but its format database is unavailable');
+    return;
+  }
   writeFileSync(join(folder, 'paper.tex'), tex);
   writeFileSync(join(folder, 'paper.bib'), toBibTeX(papers, { keyFor: citationKey }));
   const run = (command, ...args) => execFileSync(command, args, { cwd: folder, stdio: 'pipe', timeout: 90_000 });

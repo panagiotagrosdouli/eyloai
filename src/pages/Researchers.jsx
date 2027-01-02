@@ -13,6 +13,7 @@ import { findIndustryResearchLabs } from '@/lib/industry-research-labs';
 import { extractCvText } from '@/lib/cv-extraction';
 import VoiceSearchButton from '@/components/discovery/VoiceSearchButton';
 import { normalizeResearcherSearchPlan } from '@/lib/researcher-query-plan.mjs';
+import SearchAllLink from '@/components/search/SearchAllLink';
 
 
 const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -310,6 +311,7 @@ Kind regards,
       <div className="mb-10">
         <h1 className="eylo-page-heading">Find researchers</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Describe who you need. Rank and availability are not verified.</p>
+        <SearchAllLink className="mt-3" />
       </div>
       {searchParams.get('project_id') && (
         <div className="mb-5 max-w-2xl rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs leading-5 text-foreground">

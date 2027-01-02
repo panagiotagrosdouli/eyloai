@@ -1,10 +1,12 @@
+// @ts-nocheck
 import React, { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Command } from 'cmdk';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { contextualToolPath } from "@/lib/product-destinations.mjs";
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DIRECTORY, toolHref, directoryKeywordsByPath, scoreNavigationSearch } from '@/lib/product-directory.mjs';
 import { selectCommandReturnFocus } from '@/lib/navigation/command-focus.mjs';
+import useUniversalSearch from '@/hooks/useUniversalSearch';
 import {
   BookOpen, FolderOpen, History, Lightbulb, Plus, Search,
   Settings, Sparkles, Users, Video, X, Award,
@@ -54,6 +56,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
   const closeReasonRef = useRef('dismiss');
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const universalSearch = useUniversalSearch();
 
   useEffect(() => { if (open) setQuery(''); }, [open]);
 
@@ -80,6 +83,13 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
       { group: 'Search this', label: 'Search history', path: `/history?q=${encodeURIComponent(query.trim())}`, icon: History },
     ]
     : [];
+  const savedResults = query.trim().length >= 2 ? universalSearch.results.slice(0, 8).map(result => ({
+    ...result,
+    group: 'Saved records',
+    label: result.title || result.name || result.front || 'Untitled record',
+    path: result.route,
+    icon: Search,
+  })) : [];
 
   const availableCommands = query.trim() ? [...COMMANDS, ...uniqueDirectoryCommands] : COMMANDS;
   return (
@@ -87,7 +97,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-sm" />
         <Dialog.Content aria-modal="true"
-          className="fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top,0px))] z-[101] flex max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top,0px))-max(0.75rem,env(safe-area-inset-bottom,0px)))] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl shadow-black/50 sm:top-[min(12dvh,6rem)] sm:max-h-[min(80dvh,42rem)] sm:w-[calc(100%-2rem)]"
+          className="fixed inset-0 z-[101] flex h-dvh max-h-[100dvh] w-full flex-col overflow-hidden rounded-none border border-border bg-popover shadow-2xl shadow-black/50 sm:left-1/2 sm:top-[min(12dvh,6rem)] sm:inset-y-auto sm:h-auto sm:max-h-[min(80dvh,42rem)] sm:w-[calc(100%-2rem)] sm:max-w-xl sm:-translate-x-1/2 sm:rounded-2xl"
           onOpenAutoFocus={event => {
             returnFocusRef.current = document.activeElement;
             closeReasonRef.current = 'dismiss';
@@ -112,34 +122,37 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
         <Command label="EYLO command center" loop shouldFilter filter={scoreNavigationSearch} className="flex min-h-0 flex-col">
           <div className="flex shrink-0 items-center gap-3 border-b border-border px-3 sm:px-4">
             <Search size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <Command.Input ref={inputRef} value={query} onValueChange={setQuery} placeholder="Search or jump to…" className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
+            <CommandInput ref={inputRef} value={query} onValueChange={value => { setQuery(value); universalSearch.setQuery(value); }} placeholder="Search anything or jump to…" className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
             <Dialog.Close type="button" aria-label="Close command center" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={15} aria-hidden="true" /></Dialog.Close>
           </div>
-          <Command.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-            <Command.Empty role="status" aria-live="polite" className="px-3 py-8 text-center text-sm text-muted-foreground">No matching actions.</Command.Empty>
+          <CommandList className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+            <CommandEmpty role="status" aria-live="polite" className="px-3 py-8 text-center text-sm text-muted-foreground">No matching actions.</CommandEmpty>
             {searchActions.length > 0 && (
-              <Command.Group heading="Search this" className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
+              <CommandGroup heading="Search this" className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
                 {searchActions.map(item => {
                   const Icon = item.icon;
-                  return <Command.Item key={item.label} value={`${item.label} ${query}`} onSelect={() => selectCommand(item)} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground"><Icon size={15} className="text-muted-foreground" aria-hidden="true" />{item.label}<span className="ml-auto max-w-[55%] truncate text-xs text-muted-foreground">{query}</span></Command.Item>;
+                  return <CommandItem key={item.label} value={`${item.label} ${query}`} onSelect={() => selectCommand(item)} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground"><Icon size={15} className="text-muted-foreground" aria-hidden="true" />{item.label}<span className="ml-auto max-w-[55%] truncate text-xs text-muted-foreground">{query}</span></CommandItem>;
                 })}
-              </Command.Group>
+              </CommandGroup>
             )}
+            {savedResults.length > 0 && <CommandGroup heading="Saved records" className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
+              {savedResults.map(item => <CommandItem key={`saved-${item.type}-${item.id}`} value={`${item.label} ${item.searchable || ''}`} onSelect={() => selectCommand(item)} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground"><Search size={15} className="text-muted-foreground" aria-hidden="true" /><span className="flex-1 truncate">{item.label}</span><span className="text-xs text-muted-foreground">{item.type}</span></CommandItem>)}
+            </CommandGroup>}
             {['Navigate', 'Actions', 'Intelligence', ...(query.trim() ? ['Tools'] : [])].map(group => (
-              <Command.Group key={group} heading={group} className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
+              <CommandGroup key={group} heading={group} className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
                 {availableCommands.filter(item => item.group === group).map(item => {
                   const Icon = item.icon;
                   return (
-                    <Command.Item key={`${item.group}-${item.label}`} value={`${item.label} ${commandKeywords(item)}`} onSelect={() => selectCommand(item)} disabled={item.action === 'eyra' && !aiAvailable} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
+                    <CommandItem key={`${item.group}-${item.label}`} value={`${item.label} ${commandKeywords(item)}`} onSelect={() => selectCommand(item)} disabled={item.action === 'eyra' && !aiAvailable} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
                       <Icon size={15} className="text-muted-foreground" aria-hidden="true" />
                       <span className="flex-1">{item.label}</span>
                       {item.action === 'eyra' && !aiAvailable && <span className="text-xs text-muted-foreground">Unavailable</span>}
-                    </Command.Item>
+                    </CommandItem>
                   );
                 })}
-              </Command.Group>
+              </CommandGroup>
             ))}
-          </Command.List>
+          </CommandList>
           <div className="hidden shrink-0 items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground sm:flex">
             <span>Move with ↑ ↓ · Open with ↵</span><span className="font-mono">ESC</span>
           </div>

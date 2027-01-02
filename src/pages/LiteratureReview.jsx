@@ -9,6 +9,7 @@ import { createReviewEvidenceOutline } from '@/lib/literature-review-draft.mjs';
 import ReviewDataExtraction from '@/components/projects/ReviewDataExtraction';
 import ReviewScreeningFlow from '@/components/projects/ReviewScreeningFlow';
 import ReviewSynthesisReadiness from '@/components/projects/ReviewSynthesisReadiness';
+import SearchAllLink from '@/components/search/SearchAllLink';
 import ReviewResultMatrix from '@/components/projects/ReviewResultMatrix';
 import { buildReviewResultMatrix, reviewResultMatrixCsv } from '@/lib/literature-review-result-matrix.mjs';
 import { loadReviewScreeningPapers, mergeReviewPaperPage, REVIEW_LIBRARY_PAGE_SIZE } from '@/lib/literature-review-sources.mjs';
@@ -358,6 +359,7 @@ function OwnedLiteratureReview({ user }) {
         <p className="text-xs font-semibold uppercase tracking-widest text-primary">Research methods · Human-reviewed</p>
         <h1 className="mt-2 eylo-page-heading">Literature Review Protocol</h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">Record your search and your decisions. EYLO does not certify PRISMA compliance.</p>
+        <SearchAllLink className="mt-3" />
       </header>
 
       {loading && <p role="status" className="py-8 text-sm text-muted-foreground">Loading your private research workspaces…</p>}

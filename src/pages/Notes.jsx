@@ -6,6 +6,7 @@ import { normalizeNote, noteMatchesTag, noteToMarkdown, sameNoteSelection, parse
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
+import SearchAllLink from '@/components/search/SearchAllLink';
 
 const EMPTY_NOTE = { title: '', content: '', tags: [], project_id: '' };
 
@@ -515,6 +516,7 @@ function OwnedNotes({ user }) {
           <p className="eylo-eyebrow">Personal workspace</p>
           <h1 className="eylo-page-heading">Notes</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Private, linked to projects, with earlier versions.</p>
+          <SearchAllLink className="mt-2" />
         </div>
         <button type="button" onClick={createDraft} disabled={focusLoading} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
           <FilePlus2 size={16} aria-hidden="true" /> New note

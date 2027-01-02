@@ -5,7 +5,7 @@ import { confirmDiscoveryLibrarySave } from '@/lib/discovery-library-handoff.mjs
 
 // Mounted only for an authenticated owner. The parent keys the action by
 // account and source, so stale receipts cannot reappear after identity changes.
-export default function LibrarySaveAction({ paper, ownerId }) {
+export default function LibrarySaveAction({ paper, ownerId, onSaved = undefined }) {
   const [state, setState] = useState({ status: 'idle', id: '' });
   const active = useRef(false);
   const pending = useRef(false);
@@ -33,6 +33,7 @@ export default function LibrarySaveAction({ paper, ownerId }) {
         isCurrent: () => active.current,
       });
       if (active.current) setState({ status: 'saved', id });
+      onSaved?.({ ...paper, id: id || paper.id });
     } catch {
       if (active.current) setState({ status: 'error', id: '' });
     } finally { pending.current = false; }
