@@ -41,9 +41,9 @@ test('command search has a visible trigger at every desktop and mobile breakpoin
 
 test('compact desktop actions preserve accessible names and expand text at xl', () => {
   assert.match(layout, /aria-label=\{aiAvailable \? 'Ask EYRA' : 'EYRA unavailable'\}/);
-  assert.match(layout, /<span className="sr-only xl:not-sr-only">Ask EYRA<\/span>/);
+  assert.match(layout, /<span className="sr-only xl:not-sr-only">\{t\('Ask EYRA'\)\}<\/span>/);
   assert.match(layout, /aria-label="Sign out of EYLO"/);
-  assert.match(layout, /<span className="sr-only xl:not-sr-only">\{signingOut \? 'Signing out…' : 'Sign out'\}<\/span>/);
+  assert.match(layout, /<span className="sr-only xl:not-sr-only">\{t\(signingOut \? 'Signing out…' : 'Sign out'\)\}<\/span>/);
 });
 
 

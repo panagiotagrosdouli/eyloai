@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import EvidenceConvergence from "@/components/marketing/EvidenceConvergence";
 import "./auth-stage.css";
+import { useAppCopy } from "@/hooks/useAppCopy";
 import BrandLogo from "@/components/brand/BrandLogo";
 import ProductIdentityRail from "@/components/marketing/ProductIdentityRail";
 
@@ -15,16 +16,17 @@ export default function AuthLayout({
   footer = null,
   children,
 }) {
+  const { copy, language } = useAppCopy();
   return (
-    <main data-auth-surface="true" className="eylo-company eylo-company-auth min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
+    <main lang={language} data-auth-surface="true" className="eylo-company eylo-company-auth min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
       <div className="auth-stage">
         <aside className="auth-stage-aside" aria-label="About EYLO">
-          <h2>Your research keeps its thread.</h2>
-          <p>Explore evidence, organize your work and return to your research context.</p>
+          <h2>{copy('Your research keeps its thread.')}</h2>
+          <p>{copy('Explore evidence, organize your work and return to your research context.')}</p>
           <EvidenceConvergence
-            label="Five scholarly indexes feed EYRA, which leads to your project"
-            project="Your project"
-            caption="Discovery searches public scholarly indexes. EYRA helps you reason about what you keep."
+            label={copy("Five scholarly indexes feed EYRA, which leads to your project")}
+            project={copy("Your project")}
+            caption={copy("Discovery searches public scholarly indexes. EYRA helps you reason about what you keep.")}
           />
         </aside>
         <section className="auth-stage-main px-5 py-6 sm:px-10">
@@ -38,7 +40,7 @@ export default function AuthLayout({
               to="/discover"
               className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--company-muted)] transition-colors hover:text-[var(--company-ink)]"
             >
-              <ArrowLeft size={13} aria-hidden="true" /> Explore evidence
+              <ArrowLeft size={13} aria-hidden="true" /> {copy("Explore evidence")}
             </Link>
           </div>
         </div>

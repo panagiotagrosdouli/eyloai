@@ -83,8 +83,10 @@ try {
 
   // First session: guidance, optional examples, nothing presented as saved work.
   await home();
-  await page.getByRole('heading', { name: 'Your first research thread' }).waitFor();
+  await page.getByRole('heading', { name: 'Where do you want to start?' }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Continue your research' }).count(), 0);
+  for (const [name, href] of [['Create a project', '/projects?new=1'], ['Plan my study', '/study-planner'], ['Find a PhD', '/find-phd']])
+    assert.equal(await page.locator('.home-starts').getByRole('link', { name }).getAttribute('href'), href);
   await page.getByRole('button', { name: 'Write my question' }).click();
   assert.equal(await composer.evaluate(element => element === document.activeElement), true);
   await page.getByRole('button', { name: 'Search evidence' }).click();
@@ -106,6 +108,14 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Ask EYRA', exact: true }).filter({ visible: true }).count(), 1);
   assert.equal(await page.getByRole('main').count() >= 1, true);
   assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1);
+
+  // Asking EYRA hands over the typed question.
+  await page.evaluate(() => window.addEventListener('eylo:open-eyra', event => { window.__draft = event.detail.draft; }, { once: true }));
+  await page.getByRole('radio', { name: 'Ask EYRA' }).check({ force: true });
+  await composer.fill('What could weaken this?');
+  await page.getByRole('button', { name: 'Ask in EYRA' }).click();
+  assert.equal(await page.evaluate(() => window.__draft), 'What could weaken this?');
+  await home();
 
   // Shift+Enter adds a line; Enter submits.
   await composer.fill('first line');
@@ -135,7 +145,7 @@ try {
   await home();
   await page.getByRole('radio', { name: 'Find evidence' }).focus();
   await page.keyboard.press('ArrowRight');
-  assert.equal(await page.getByRole('radio', { name: 'Compare studies' }).isChecked(), true);
+  assert.equal(await page.getByRole('radio', { name: 'Ask EYRA' }).isChecked(), true);
   assert.notEqual(await page.locator('.home-modes input:focus-visible + span').evaluate(element => getComputedStyle(element).outlineStyle), 'none');
 
   // Populated: newest first, correct destinations, real counts.
@@ -202,7 +212,9 @@ try {
   aiAvailable = false;
   await home();
   await page.getByText('EYRA is currently unavailable. Research search remains accessible.').waitFor();
+  await page.getByRole('radio', { name: 'Ask EYRA' }).check({ force: true });
   assert.equal(await page.getByRole('button', { name: 'Ask in EYRA' }).isDisabled(), true);
+  await page.getByRole('radio', { name: 'Find evidence' }).check({ force: true });
   await composer.fill('still searchable');
   assert.equal(await page.getByRole('button', { name: 'Search evidence' }).isEnabled(), true);
   aiAvailable = true;

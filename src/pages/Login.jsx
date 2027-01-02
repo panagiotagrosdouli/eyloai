@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { useAppCopy } from "@/hooks/useAppCopy";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,7 @@ import { getSafeRedirect } from "@/lib/auth/safeRedirect";
 import { useAuth } from "@/lib/AuthContext";
 
 export default function Login() {
+  const { copy } = useAppCopy();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { signIn, signInWithMagicLink } = useAuth();
@@ -86,37 +88,37 @@ export default function Login() {
   return (
     <AuthLayout
       icon={LogIn}
-      title="Continue your research"
-      subtitle="Return to your saved evidence, project decisions and EYRA context."
+      title={copy("Continue your research")}
+      subtitle={copy("Return to your saved evidence, project decisions and EYRA context.")}
       footer={
         <>
-          New to EYLO?{" "}
+          {copy("New to EYLO?")}{" "}
           <Link to={registerHref} className="font-medium text-[var(--company-action)] hover:underline">
-            Create a private workspace
+            {copy("Create a private workspace")}
           </Link>
         </>
       }
     >
       <div className="mb-6 flex items-start gap-3 rounded-xl border border-[var(--company-border)] bg-[var(--company-soft)] p-4 text-sm leading-6 text-[var(--company-ink)]">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--company-action)]" aria-hidden="true" />
-        <p>Use your password or request a one-time sign-in link. You will return to the page that sent you here.</p>
+        <p>{copy("Use your password or request a one-time sign-in link. You will return to the page that sent you here.")}</p>
       </div>
 
       {error && (
         <div role="alert" aria-live="polite" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
+          {copy(error)}
         </div>
       )}
 
       {magicLinkSent && (
         <div role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-          The request was accepted. Check your inbox and spam for a secure sign-in link. EYLO cannot confirm delivery; retry later if it does not arrive.
+          {copy("The request was accepted. Check your inbox and spam for a secure sign-in link. EYLO cannot confirm delivery; retry later if it does not arrive.")}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-[var(--company-ink)]">Email address</Label>
+          <Label htmlFor="email" className="text-[var(--company-ink)]">{copy("Email address")}</Label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <Input
@@ -136,9 +138,9 @@ export default function Login() {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="password" className="text-[var(--company-ink)]">Password</Label>
+            <Label htmlFor="password" className="text-[var(--company-ink)]">{copy("Password")}</Label>
             <Link to={forgotHref} className="text-xs text-[var(--company-action)] hover:underline">
-              Forgot password?
+              {copy("Forgot password?")}
             </Link>
           </div>
           <div className="relative">
@@ -159,15 +161,15 @@ export default function Login() {
 
         <Button type="submit" className="h-12 w-full rounded-xl font-semibold shadow-sm" disabled={loading || !email.trim() || !password}>
           {loading ? (
-            <><Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />Signing in…</>
+            <><Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />{copy("Signing in…")}</>
           ) : (
-            "Continue with password"
+            copy("Continue with password")
           )}
         </Button>
 
         <div className="flex items-center gap-3 text-[10px] uppercase tracking-[0.14em] text-slate-600">
           <span className="h-px flex-1 bg-slate-200" />
-          or
+          {copy("or")}
           <span className="h-px flex-1 bg-slate-200" />
         </div>
 
@@ -178,7 +180,7 @@ export default function Login() {
           disabled={loading}
           onClick={handleMagicLink}
         >
-          <WandSparkles className="mr-2 h-4 w-4" /> Email me a secure sign-in link
+          <WandSparkles className="mr-2 h-4 w-4" /> {copy("Email me a secure sign-in link")}
         </Button>
       </form>
     </AuthLayout>

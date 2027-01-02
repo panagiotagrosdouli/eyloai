@@ -7,7 +7,7 @@ const read = path => readFileSync(new URL('../src/' + path, import.meta.url), 'u
 test('signed-in Home keeps evidence-first actions prominent and uses responsive layout', () => {
   const home = read('components/dashboard/EyraHome.jsx');
   assert.match(home, /What would you like to explore today\?/);
-  assert.match(home, />Continue your research</);
+  assert.match(home, /copy\('Continue your research'\)/);
   assert.match(home, /onSearch\(homeQuery\.trim\(\)\)/);
   assert.match(home, /eylo:open-eyra/);
   assert.match(home, /disabled=\{!eyraReady\}/);

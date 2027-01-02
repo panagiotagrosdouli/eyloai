@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useAppCopy } from "@/hooks/useAppCopy";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,6 +13,7 @@ import { getSafeRedirect } from "@/lib/auth/safeRedirect";
 import { registrationSchema } from "@/lib/validation/auth";
 
 export default function Register() {
+  const { copy, language } = useAppCopy();
   const navigate = useNavigate();
   const { signUp } = useAuth();
   const [searchParams] = useSearchParams();
@@ -58,12 +60,12 @@ export default function Register() {
     return (
       <AuthLayout
         icon={Mail}
-        title="Confirm your email"
-        subtitle={`Check ${sentEmail} for an EYLO confirmation link.`}
-        footer={<Link to={loginHref} className="font-medium text-[var(--company-action)] hover:underline">Back to sign in</Link>}
+        title={copy("Confirm your email")}
+        subtitle={language === "el" ? `Δες το ${sentEmail} για τον σύνδεσμο επιβεβαίωσης.` : `Check ${sentEmail} for an EYLO confirmation link.`}
+        footer={<Link to={loginHref} className="font-medium text-[var(--company-action)] hover:underline">{copy("Back to sign in")}</Link>}
       >
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
-          The account service accepted your request, but it cannot confirm email delivery. Check your inbox and spam folder. If no link arrives, try again later or contact EYLO support.
+          {copy("The account service accepted your request, but it cannot confirm email delivery. Check your inbox and spam folder. If no link arrives, try again later or contact EYLO support.")}
         </div>
       </AuthLayout>
     );
@@ -72,73 +74,73 @@ export default function Register() {
   return (
     <AuthLayout
       icon={UserPlus}
-      title="Create your private workspace"
-      subtitle="Save evidence, keep project context and continue where you left off."
+      title={copy("Create your private workspace")}
+      subtitle={copy("Save evidence, keep project context and continue where you left off.")}
       footer={
         <>
-          Already have a workspace?{" "}
-          <Link to={loginHref} className="font-medium text-[var(--company-action)] hover:underline">Sign in</Link>
+          {copy("Already have a workspace?")}{" "}
+          <Link to={loginHref} className="font-medium text-[var(--company-action)] hover:underline">{copy("Sign in")}</Link>
         </>
       }
     >
       <div className="mb-6 flex items-start gap-3 rounded-xl border border-[var(--company-border)] bg-[var(--company-soft)] p-4 text-sm leading-6 text-[var(--company-ink)]">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--company-action)]" aria-hidden="true" />
-        <p>Your email confirms access to saved evidence and projects. Public discovery remains available without an account.</p>
+        <p>{copy("Your email confirms access to saved evidence and projects. Public discovery remains available without an account.")}</p>
       </div>
 
       {formError && (
         <div role="alert" aria-live="polite" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {formError}
+          {copy(formError)}
         </div>
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="fullName" className="text-[var(--company-ink)]">Preferred name</Label>
+          <Label htmlFor="fullName" className="text-[var(--company-ink)]">{copy("Preferred name")}</Label>
           <div className="relative">
             <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <Input id="fullName" type="text" autoComplete="name" autoFocus placeholder="Alex Morgan"
               className="h-12 border-[var(--company-border)] bg-[var(--company-surface)] pl-10 text-[var(--company-ink)]"
               aria-invalid={Boolean(errors.fullName)} disabled={isSubmitting} {...register("fullName")} />
           </div>
-          {errors.fullName && <p role="alert" className="text-xs text-red-700">{errors.fullName.message}</p>}
+          {errors.fullName && <p role="alert" className="text-xs text-red-700">{copy(errors.fullName.message)}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-[var(--company-ink)]">Email address</Label>
+          <Label htmlFor="email" className="text-[var(--company-ink)]">{copy("Email address")}</Label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <Input id="email" type="email" autoComplete="email" placeholder="you@example.com"
               className="h-12 border-[var(--company-border)] bg-[var(--company-surface)] pl-10 text-[var(--company-ink)]"
               aria-invalid={Boolean(errors.email)} disabled={isSubmitting} {...register("email")} />
           </div>
-          {errors.email && <p role="alert" className="text-xs text-red-700">{errors.email.message}</p>}
+          {errors.email && <p role="alert" className="text-xs text-red-700">{copy(errors.email.message)}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="password" className="text-[var(--company-ink)]">Password</Label>
+          <Label htmlFor="password" className="text-[var(--company-ink)]">{copy("Password")}</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <Input id="password" type="password" autoComplete="new-password" placeholder="••••••••"
               className="h-12 border-[var(--company-border)] bg-[var(--company-surface)] pl-10 text-[var(--company-ink)]"
               aria-invalid={Boolean(errors.password)} disabled={isSubmitting} {...register("password")} />
           </div>
-          {errors.password && <p role="alert" className="text-xs text-red-700">{errors.password.message}</p>}
+          {errors.password && <p role="alert" className="text-xs text-red-700">{copy(errors.password.message)}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="confirmPassword" className="text-[var(--company-ink)]">Confirm password</Label>
+          <Label htmlFor="confirmPassword" className="text-[var(--company-ink)]">{copy("Confirm password")}</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <Input id="confirmPassword" type="password" autoComplete="new-password" placeholder="••••••••"
               className="h-12 border-[var(--company-border)] bg-[var(--company-surface)] pl-10 text-[var(--company-ink)]"
               aria-invalid={Boolean(errors.confirmPassword)} disabled={isSubmitting} {...register("confirmPassword")} />
           </div>
-          {errors.confirmPassword && <p role="alert" className="text-xs text-red-700">{errors.confirmPassword.message}</p>}
+          {errors.confirmPassword && <p role="alert" className="text-xs text-red-700">{copy(errors.confirmPassword.message)}</p>}
         </div>
 
         <Button type="submit" className="h-12 w-full rounded-xl font-semibold shadow-sm" disabled={isSubmitting}>
-          {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />Creating workspace…</> : "Create private workspace"}
+          {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />{copy("Creating workspace…")}</> : copy("Create private workspace")}
         </Button>
       </form>
     </AuthLayout>
