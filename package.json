@@ -137,7 +137,7 @@
     "@eslint/js": "^9.39.5",
     "@tesseract.js-data/ell": "1.0.0",
     "@tesseract.js-data/eng": "1.0.0",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
