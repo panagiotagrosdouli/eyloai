@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FilePlus2, Loader2, RotateCcw, Save } from 'lucide-react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { supabase, getUsableSession } from '@/lib/supabaseClient';
 import { base44 } from '@/api/base44Client';
 import { createEyloFilesService } from '@/services/eylo-files.mjs';
 import { formatMarkdownSelection, ensureMarkdownFilename, readEditableDocumentVersion, recoverDocumentDraft, assertDocumentSaveBase } from '@/lib/document-markdown.mjs';
+import ManuscriptTools from '@/components/documents/ManuscriptTools';
+import { PAPER_TEMPLATE } from '@/lib/paper-citations.mjs';
 import { useAuth } from '@/lib/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -36,11 +38,13 @@ function clearDraft(key) {
 export default function DocumentEditor() {
   const { user } = useAuth();
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const paper = !id && searchParams.get('template') === 'paper';
   if (!user?.id) return <div className="eylo-page premium-document-editor max-w-6xl">Sign in to open your private document editor.</div>;
-  return <OwnedDocumentEditor key={JSON.stringify([user.id, id || 'new'])} user={user} />;
+  return <OwnedDocumentEditor key={JSON.stringify([user.id, id || 'new', paper])} user={user} paper={paper} />;
 }
 
-function OwnedDocumentEditor({ user }) {
+function OwnedDocumentEditor({ user, paper }) {
   const { id } = useParams();
   const isNew = !id || id === 'new';
   const navigate = useNavigate();
@@ -79,7 +83,7 @@ function OwnedDocumentEditor({ user }) {
     ? candidateOutline : null;
   const outlineProjectId = typeof reviewOutline?.projectId === 'string' ? reviewOutline.projectId.slice(0, 100) : '';
   const key = useMemo(() => draftStorageKey(user?.id || 'unknown',
-    isNew ? (outlineProjectId ? `review-${outlineProjectId}` : null) : id), [user?.id, isNew, id, outlineProjectId]);
+    isNew ? (outlineProjectId ? `review-${outlineProjectId}` : paper ? 'paper' : null) : id), [user?.id, isNew, id, outlineProjectId, paper]);
   const documentReady = !loading && loadedKey === key;
   const dirty = isNew || !savedSnapshot || name !== savedSnapshot.name || body !== savedSnapshot.body;
 
@@ -94,8 +98,8 @@ function OwnedDocumentEditor({ user }) {
     setUncertainSave(false);
     try {
       let nextFile = null;
-      let nextName = EMPTY_TITLE;
-      let nextBody = EMPTY_BODY;
+      let nextName = paper ? 'Untitled paper.md' : EMPTY_TITLE;
+      let nextBody = paper ? PAPER_TEMPLATE : EMPTY_BODY;
       if (!isNew) {
         nextFile = await files.get(id, ownerId);
         if (generation !== loadGeneration.current) return;
@@ -147,7 +151,7 @@ function OwnedDocumentEditor({ user }) {
     } finally {
       if (generation === loadGeneration.current) setLoading(false);
     }
-  }, [id, isNew, key, reviewOutline, ownerId]);
+  }, [id, isNew, key, reviewOutline, ownerId, paper]);
 
   useEffect(() => {
     void loadDocument();
@@ -273,6 +277,22 @@ function OwnedDocumentEditor({ user }) {
     });
   }
 
+  // The textarea keeps its selection while focus is in the citation panel.
+  function insertAtCursor(insertion) {
+    const editor = editorRef.current;
+    if (!documentReady || saving || restoring || operationRef.current || !editor) return;
+    const { selectionStart: start, selectionEnd: end } = editor;
+    const space = insertion.startsWith('[') && start > 0 && !/[\s(]/.test(body[start - 1]) ? ' ' : '';
+    const after = insertion.startsWith('[') && /^[\p{L}\p{N}]/u.test(body.slice(end)) ? ' ' : '';
+    const next = body.slice(0, start) + space + insertion + after + body.slice(end);
+    if (next.length > MAX_DOCUMENT_CHARACTERS) { setError('The document exceeds the editor’s 200,000 character limit.'); return; }
+    setBody(next);
+    const caret = start + space.length + insertion.length;
+    requestAnimationFrame(() => {
+      if (editorRef.current === editor && editor.value === next) editor.setSelectionRange(caret, caret);
+    });
+  }
+
   async function reviewDocument() {
     if (!documentReady || reviewRef.current || saving || restoring) return;
     const source = body.trim();
@@ -320,14 +340,14 @@ function OwnedDocumentEditor({ user }) {
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex items-center gap-3">
           <Link to="/files" aria-label="Back to EYLO Files" className="grid h-11 w-11 place-items-center rounded-xl border border-border hover:bg-secondary"><ArrowLeft size={17} aria-hidden="true" /></Link>
-          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">EYLO Create</p><h1 className="eylo-page-heading">Document Editor</h1></div>
+          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">EYLO Create</p><h1 className="eylo-page-heading">{paper ? 'Write your paper' : 'Document Editor'}</h1></div>
         </div>
         <div className="flex flex-wrap gap-2 rounded-2xl border border-border/70 bg-card/60 p-2">
-          <button type="button" onClick={exportDocument} disabled={!documentReady || saving || restoring} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" />Export Markdown</button>
+          <button type="button" onClick={exportDocument} disabled={!documentReady || saving || restoring} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" />Export draft</button>
           <button type="button" onClick={() => void save()} disabled={!documentReady || saving || restoring || !dirty || requiresReview || uncertainSave} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:opacity-90 disabled:opacity-50">{saving ? <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}{saving ? 'Saving…' : isNew ? 'Create document' : 'Save version'}</button>
         </div>
       </header>
-      <p role="note" className="mb-5 rounded-2xl border border-border/70 bg-card/60 px-4 py-3 text-xs leading-5 text-muted-foreground">Documents are saved as Markdown in your private EYLO Files workspace. Each save creates a recoverable version; Markdown export is a valid plain-text `.md` file.</p>
+      <p role="note" className="mb-5 rounded-2xl border border-border/70 bg-card/60 px-4 py-3 text-xs leading-5 text-muted-foreground">Write, cite from your Library and export to Word with a finished reference list. Every save keeps the earlier version in your private files.{isNew && !paper && <> Writing a paper? <Link to="/documents/new?template=paper" className="font-semibold text-primary underline">Start with the paper sections</Link>.</>}</p>
       {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error}</p>}
       {restoring && <p role="status" className="mb-4 text-sm text-muted-foreground">Opening the selected version. Your current editor is temporarily locked.</p>}
       {(recoveredDraft || requiresReview) && documentReady && <section aria-label="Recovered document draft" className="mb-5 space-y-3 rounded-2xl border border-primary/20 bg-primary/[0.08] p-4 text-sm">
@@ -355,9 +375,10 @@ function OwnedDocumentEditor({ user }) {
             {['bold', 'italic', 'code'].map(kind => <button key={kind} type="button" disabled={saving || restoring} onMouseDown={event => event.preventDefault()} onClick={() => formatSelection(kind)} className="min-h-11 rounded-lg border border-border px-3 text-sm capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50">{kind}</button>)}
           </div>
           <label htmlFor="document-body" className="mt-3 block text-xs font-semibold text-muted-foreground">Document text (Markdown)
-            <textarea id="document-body" ref={editorRef} disabled={saving || restoring} value={body} onChange={event => setBody(event.target.value)} maxLength={MAX_DOCUMENT_CHARACTERS} spellCheck className="mt-1 min-h-[65vh] w-full resize-y rounded-xl border border-border bg-background p-4 font-mono text-base leading-7 sm:p-6 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" aria-describedby="editor-status" />
+            <textarea id="document-body" ref={editorRef} disabled={saving || restoring} value={body} onChange={event => setBody(event.target.value)} maxLength={MAX_DOCUMENT_CHARACTERS} spellCheck className="mt-1 min-h-[65vh] w-full resize-y rounded-xl border border-border bg-background p-4 font-mono text-base font-normal leading-7 sm:p-6 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" aria-describedby="editor-status" />
           </label>
           <p id="editor-status" role="status" aria-live="polite" className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{dirty ? 'Unsaved changes' : 'All changes saved'}</span><span>{body.length.toLocaleString()} / {MAX_DOCUMENT_CHARACTERS.toLocaleString()} characters</span></p>
+          <ManuscriptTools ownerId={ownerId} body={body} name={name} disabled={saving || restoring} onInsert={insertAtCursor} />
         </section>
         <aside className="h-fit min-w-0 rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
           <section aria-label="EYRA document review" className="mb-5 space-y-3 border-b border-border pb-5">

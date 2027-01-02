@@ -65,6 +65,7 @@
     "/notes",
     "/notifications",
     "/opportunities",
+    "/pdf",
     "/pitchdeck",
     "/pricing",
     "/profile",
@@ -83,6 +84,8 @@
     "/researchers",
     "/roadmap",
     "/settings",
+    "/shared",
+    "/shared/:id",
     "/study-planner",
     "/tasks",
     "/time-tracker",
@@ -495,15 +498,21 @@
         {
           "path": "/files",
           "source": "src/pages/EyloFiles.jsx"
+        },
+        {
+          "path": "/pdf",
+          "source": "src/pages/PdfReader.jsx"
         }
       ],
       "source_files": [
         "src/lib/eylo-files.mjs",
         "src/pages/EyloFiles.jsx",
-        "src/services/eylo-files.mjs"
+        "src/services/eylo-files.mjs",
+        "src/pages/PdfReader.jsx"
       ],
       "automated_test_files": [
-        "tests/eylo-files.test.mjs"
+        "tests/eylo-files.test.mjs",
+        "tests/pdf-evidence.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -541,13 +550,23 @@
         {
           "path": "/documents/:id",
           "source": "src/pages/DocumentEditor.jsx"
+        },
+        {
+          "path": "/shared",
+          "source": "src/pages/SharedDocuments.jsx"
+        },
+        {
+          "path": "/shared/:id",
+          "source": "src/pages/SharedDocuments.jsx"
         }
       ],
       "source_files": [
-        "src/pages/DocumentEditor.jsx"
+        "src/pages/DocumentEditor.jsx",
+        "src/pages/SharedDocuments.jsx"
       ],
       "automated_test_files": [
-        "tests/eylo-files.test.mjs"
+        "tests/eylo-files.test.mjs",
+        "tests/shared-documents.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },

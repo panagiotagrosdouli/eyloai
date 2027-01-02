@@ -40,7 +40,7 @@ export default function ProductIdentityRail({ compact = false }) {
 
           <Link to={eyraHref} className="product-identity-card product-identity-eyra">
             <span className="product-identity-card-topline">
-              <span className="product-identity-orb"><EyraOrb className="h-9 w-9" /></span>
+              <span className="product-identity-orb"><EyraOrb className="h-12 w-12" /></span>
               <span className="product-identity-card-label"><Sparkles size={13} aria-hidden="true" /> Research copilot</span>
             </span>
             <strong>Ask better questions.</strong>

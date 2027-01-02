@@ -1017,7 +1017,8 @@ try {
     // The authenticated application shell also loads a private watchlist summary.
     // Keep this test fixture isolated and do not mistake that unrelated GET for
     // an EYLO Files request; other unexpected write operations still fail.
-    if (['watchlists', 'monitoring_discoveries', 'notifications'].includes(table) && request.method() === 'GET') return sendAuthJson(route, []);
+    // The document editor reads saved papers so they can be cited.
+    if (['watchlists', 'monitoring_discoveries', 'notifications', 'saved_papers'].includes(table) && request.method() === 'GET') return sendAuthJson(route, []);
     throw new Error(`Unexpected EYLO Files database request ${request.method()} ${url.pathname}`);
   });
   await filesPage.route('https://eylo-auth-test.supabase.co/rest/v1/rpc/search_private_files', async route => {
@@ -1133,7 +1134,7 @@ try {
   await filesPage.getByText('All changes saved').waitFor();
   assert.equal(await filesPage.getByLabel('Document text (Markdown)').inputValue(), '# Proposal\n\nRevised with a verified citation.');
   const markdownExport = filesPage.waitForEvent('download');
-  await filesPage.getByRole('button', { name: 'Export Markdown' }).click();
+  await filesPage.getByRole('button', { name: 'Export draft' }).click();
   assert.equal((await markdownExport).suggestedFilename(), 'Untitled research note.md');
   await captureFixturePage(filesPage, 'document-editor-mobile');
   await filesPage.setViewportSize({ width: 1365, height: 900 });

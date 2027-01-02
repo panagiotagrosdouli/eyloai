@@ -1,7 +1,7 @@
 import { applyCors } from '../src/lib/api-cors.mjs';
 import { analyticsEnabled } from '../src/lib/analytics-readiness.mjs';
 import { readSupabaseApiConfig } from './supabase-config.mjs';
-import { isBillingTestEnabled } from './billing-activation.mjs';
+import { billingMode } from './billing-activation.mjs';
 import { resolveEyraAiProvider } from './eyra-ai-provider.mjs';
 
 function supabaseServerConfigured() {
@@ -25,7 +25,7 @@ export default function handler(request, response) {
     // Delivery credentials alone do not establish verified provider/inbox acceptance.
     contact: Boolean(process.env.CONTACT_PUBLIC_ENABLED === '1' && process.env.RESEND_API_KEY && process.env.CONTACT_TO_EMAIL && process.env.RESEND_FROM_EMAIL && readSupabaseApiConfig().hasServerConfig),
     // Never advertise paid checkout from credential presence alone.
-    billing: isBillingTestEnabled(),
+    billing: Boolean(billingMode()),
     // The daily cron in vercel.json runs only on production, and api/monitor.js
     // refuses it without CRON_SECRET. Report it whenever it really runs, so people
     // know that active watchlist queries are sent to external sources.
