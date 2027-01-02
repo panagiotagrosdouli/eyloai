@@ -56,7 +56,7 @@ test('provider-shaped Grants.gov and EU records survive ranking and compare with
         metadata: {
           identifier: ['HORIZON-CLIMATE-2026'],
           title: ['Horizon climate adaptation call'],
-          status: ['31094501'],
+          status: ['31094502'],
           deadlineDate: ['2099-11-30'],
           eligibleApplicants: ['Research organisations'],
           budget: [{ currency: 'EUR', amount: 2000000 }],
