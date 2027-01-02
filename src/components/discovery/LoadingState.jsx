@@ -30,9 +30,9 @@ export default function LoadingState({ query, progress }) {
       </div>
 
       <p className="text-[10px] font-bold tracking-widest uppercase text-primary mb-1">EYRA Intelligence</p>
-      <h2 className="font-heading font-bold text-xl text-foreground mb-1 text-center">
+      <h1 className="font-heading font-bold text-xl text-foreground mb-1 text-center">
         {isAnalyzing ? 'Analyzing real data...' : isComplete ? 'Report ready' : 'Searching databases...'}
-      </h2>
+      </h1>
       <p className="text-muted-foreground text-sm mb-8 text-center">
         "<span className="text-foreground font-medium">{query}</span>"
       </p>

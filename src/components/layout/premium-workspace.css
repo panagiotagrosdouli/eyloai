@@ -11,7 +11,7 @@
 :root.dark .eylo-app-canvas.eylo-premium-shell {
   --premium-hero-surface: #142e4c;
 }
-.eylo-premium-shell .premium-main { min-width: 0; overflow-x: hidden; }
+.eylo-premium-shell .premium-main { min-width: 0; overflow-x: clip; }
 .eylo-premium-shell .premium-main {
   background:
     radial-gradient(circle at 100% 0%, hsl(var(--primary) / .055), transparent 28rem),
