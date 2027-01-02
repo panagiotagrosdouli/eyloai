@@ -80,6 +80,7 @@
     "/projects/:id/workbench/:tool",
     "/quiz-generator",
     "/radar",
+    "/research-canvas",
     "/research-gaps",
     "/research-journey",
     "/researchers",
@@ -2378,6 +2379,12 @@
       "kind": "redirect",
       "purpose": "Opens EYRA on Home",
       "target": "/home"
+    },
+    {
+      "path": "/research-canvas",
+      "source": "src/pages/ResearchCanvas.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Evidence-linked research canvas"
     }
   ],
   "source_inventory_evidence": "docs/release/evidence/2026-12-15-source-inventory-0f0e6cb7.json"

@@ -7,6 +7,7 @@ const ALLOWED_PREFIXES = [
   '/workspace/literature-search',
   '/cv-builder',
   '/research-journey',
+  '/research-canvas',
   '/roadmap',
   '/study-planner',
   '/flashcards',
