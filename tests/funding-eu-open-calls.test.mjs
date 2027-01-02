@@ -21,14 +21,14 @@ test('only EU calls that can still be applied to are returned, open ones first',
     return Response.json({ results: [
       call('OLD-2024', '31094501', ['2024-03-19T17:00:00.000+0000']),
       call('SOON-2099', '31094501', ['2099-05-01T17:00:00.000+0000']),
-      call('OPEN-2099', '31094502', ['2020-01-01T17:00:00.000+0000', '2099-02-01T17:00:00.000+0000']),
+      call('OPEN-2099', '31094502', ['2020-01-01T17:00:00.000+0000', '2099-02-01T00:00:00.000+0000']),
     ] });
   };
   const response = { setHeader() {}, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
   try {
     await handler({ method: 'GET', headers: { authorization: 'Bearer test' }, query: { q: 'robotics' } }, response);
     assert.deepEqual(response.body.items.map(item => [item.source_id, item.status]), [['OPEN-2099', 'Open'], ['SOON-2099', 'Forthcoming']]);
-    assert.match(response.body.items[0].deadline, /^2099-02-01/);
+    assert.match(response.body.items[0].deadline, /^2099-02-01$/);
     assert.equal(response.body.partial_results, false);
     assert.ok(requested.bool.must[1].terms.status.includes('31094502'));
   } finally {
