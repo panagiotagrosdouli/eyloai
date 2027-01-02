@@ -1,8 +1,12 @@
+import { WORLD_LANGUAGE_CODES } from './world-languages.mjs';
+
 // Interface locale availability is independent of EYRA response languages.
 // The shell catalog covers navigation and shared controls. Domain-specific
 // scientific copy can fall back to English until it has been reviewed.
 export const DEFAULT_INTERFACE_LOCALE = 'en';
-export const INTERFACE_LOCALES = Object.freeze(['en', 'el', 'fr', 'de', 'es', 'it', 'pt', 'ar', 'zh', 'ja', 'ko', 'tr']);
+export const INTERFACE_LOCALES = WORLD_LANGUAGE_CODES;
+// Codes some browsers report for a language listed under another code.
+const ALIASES = { fil: 'tl', in: 'id' };
 
 const CORE_TRANSLATIONS = Object.freeze({
   en: { Home: 'Home', Projects: 'Projects', 'EYRA Feed': 'EYRA Feed', Profile: 'Profile', Discover: 'Discover', 'My workspace': 'My workspace', Library: 'Library', Learn: 'Learn', Notes: 'Notes', Files: 'Files', Tasks: 'Tasks', Tools: 'Tools', Settings: 'Settings', Pricing: 'Pricing', 'Ask EYRA': 'Ask EYRA', 'EYRA Online': 'EYRA Online', 'Search everything': 'Search everything', 'Browse all tools': 'Browse all tools', 'Find a tool…': 'Find a tool…', 'Popular workflows': 'Popular workflows', 'Matching tools': 'Matching tools', 'Research workspace': 'Research workspace', 'Sign out': 'Sign out', 'Signing out…': 'Signing out…', 'Close navigation menu': 'Close navigation menu', 'Open navigation menu': 'Open navigation menu', 'All tools': 'All tools', Search: "Search", Menu: "Menu", Close: "Close", 'My tools': "My tools", Back: "Back", History: "History", Calendar: "Calendar", More: 'More' },
@@ -25,6 +29,7 @@ export function resolveInterfaceLocale(requested) {
     const locale = new Intl.Locale(requested.trim());
     if (INTERFACE_LOCALES.includes(locale.baseName)) return locale.baseName;
     if (INTERFACE_LOCALES.includes(locale.language)) return locale.language;
+    if (ALIASES[locale.language]) return ALIASES[locale.language];
   } catch { /* Invalid locale: use the supported default. */ }
   return DEFAULT_INTERFACE_LOCALE;
 }

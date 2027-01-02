@@ -59,7 +59,7 @@ export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
             : 'bg-primary text-primary-foreground shadow-sm'
         }`}>
           {isEyra ? (
-            <div className="prose prose-sm max-w-none break-words prose-headings:text-foreground prose-headings:font-semibold prose-p:text-foreground prose-li:text-foreground prose-strong:text-primary prose-p:my-2 prose-p:leading-7 prose-ul:my-3 prose-h2:mb-2 prose-h2:text-base">
+            <div translate="no" className="prose prose-sm max-w-none break-words prose-headings:text-foreground prose-headings:font-semibold prose-p:text-foreground prose-li:text-foreground prose-strong:text-primary prose-p:my-2 prose-p:leading-7 prose-ul:my-3 prose-h2:mb-2 prose-h2:text-base">
               <ReactMarkdown>{msg.content}</ReactMarkdown>
             </div>
           ) : (

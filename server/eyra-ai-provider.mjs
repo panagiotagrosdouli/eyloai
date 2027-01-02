@@ -286,6 +286,19 @@ function ollamaResponseStream(body) {
   });
 }
 
+// The model wrote an unusable tool call or JSON answer. Nothing ran, so the
+// same request can be sent once more.
+const RETRYABLE_GENERATION = new Set(['tool_use_failed', 'json_validate_failed']);
+
+async function providerErrorCode(response) {
+  try {
+    const data = JSON.parse((await response.clone().text()).slice(0, 20_000));
+    const code = String(data?.error?.code || data?.error?.type || '');
+    // Only a short identifier is kept: the message can repeat what was asked.
+    return /^[a-z0-9_.-]{1,60}$/i.test(code) ? code : 'unreported';
+  } catch { return 'unreported'; }
+}
+
 /** @param {{ providerRequest?: any, requestBody?: any, env?: NodeJS.ProcessEnv, requestHeaders?: any, fetcher?: typeof fetch }} options */
 export async function requestEyraAiProvider({ providerRequest, requestBody, env = process.env, requestHeaders, fetcher = globalThis.fetch } = {}) {
   const provider = resolveEyraAiProvider(env, { requestHeaders });
@@ -296,10 +309,16 @@ export async function requestEyraAiProvider({ providerRequest, requestBody, env 
   if (provider.provider === 'gateway') {
     if (!provider.configured && !provider.apiKey) throw new Error('AI_GATEWAY_NOT_CONFIGURED');
     const body = gatewayRequestBody(provider.baseUrl, requestBody);
-    return fetcher(`${provider.baseUrl}/responses`,
+    const send = () => fetcher(`${provider.baseUrl}/responses`,
       body === requestBody ? providerRequest : {
         ...providerRequest, headers: gatewayHeaders(provider, providerRequest.headers || {}), body: JSON.stringify(body),
       });
+    const response = await send();
+    if (response.status !== 400 && response.status !== 422) return response;
+    const code = await providerErrorCode(response);
+    const retried = RETRYABLE_GENERATION.has(code);
+    console.warn('EYRA provider rejected a request', { status: response.status, code, retried });
+    return retried ? send() : response;
   }
   if (provider.provider !== 'ollama') throw new Error(provider.provider === 'invalid' ? 'AI_PROVIDER_INVALID' : 'AI_PROVIDER_NOT_CONFIGURED');
 

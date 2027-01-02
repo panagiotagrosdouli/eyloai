@@ -58,7 +58,8 @@ function mockDatabase(providerPayload, { type = 'topic', crossref, known = [] } 
     if (target.pathname.endsWith('/monitoring_discoveries') && options.method === 'POST') {
       result.discoveryWrites++;
       result.discoveries.push(JSON.parse(options.body).data);
-      return new Response(null, { status: 204 });
+      // PostgREST confirms a minimal insert with 201 and no body.
+      return new Response(null, { status: 201 });
     }
     if (target.pathname.endsWith('/monitoring_discoveries')) {
       return sourceResponse(known);

@@ -1148,7 +1148,7 @@ Rules:
 
             {project.eyra_analysis ? (
               <div className="p-5 rounded-2xl border border-primary/20 bg-primary/5">
-                <div className="prose prose-sm max-w-none text-sm prose-headings:text-foreground prose-headings:font-semibold prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground">
+                <div translate="no" className="prose prose-sm max-w-none text-sm prose-headings:text-foreground prose-headings:font-semibold prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground">
                   <ReactMarkdown components={{ img: () => null, a: ({children}) => <span>{children}</span> }}>{project.eyra_analysis}</ReactMarkdown>
                 </div>
               </div>

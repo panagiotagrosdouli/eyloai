@@ -207,6 +207,22 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Search evidence' }).isEnabled(), true);
   aiAvailable = true;
 
+  // The language choice translates the page in place, keeps the person's own
+  // words, and returns to English without a reload.
+  await home();
+  const language = page.getByRole('combobox', { name: 'Language', exact: true }).first();
+  await language.selectOption('es');
+  await page.getByRole('link', { name: 'Proyectos', exact: true }).first().waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'es');
+  assert.ok((await page.locator('.home-continue').innerText()).includes('Synthetic memory review'), 'own titles are not translated');
+  await page.locator('select[translate="no"]').first().selectOption('ar');
+  await page.getByRole('link', { name: 'المشاريع', exact: true }).first().waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'right-to-left home fits');
+  await page.locator('select[translate="no"]').first().selectOption('en');
+  await page.getByRole('heading', { name: 'Continue your research' }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.dir), 'ltr');
+
   // Dark mode keeps readable contrast on the main text roles.
   await page.evaluate(() => localStorage.setItem('eylo-theme', 'dark'));
   await home();

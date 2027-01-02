@@ -314,7 +314,7 @@ export default function ResearchCanvas() {
 
           <section className="rounded-2xl border border-border bg-card p-3">
             <h2 className="text-sm font-bold">PDF evidence</h2>
-            <input type="file" accept="application/pdf" onChange={extractPdf} className="mt-3 block w-full text-xs"/>
+            <input type="file" aria-label="Add a PDF as evidence" accept="application/pdf" onChange={extractPdf} className="mt-3 block w-full text-xs"/>
             {pdfName && <p className="mt-2 text-xs text-muted-foreground">{pdfName} · {pdfPages.length} pages</p>}
             <div className="mt-3 max-h-[260px] space-y-2 overflow-y-auto">
               {pdfPages.map(item => (

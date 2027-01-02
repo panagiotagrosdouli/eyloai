@@ -612,7 +612,7 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
                   {noteStatus === 'saved' && <p role="status">Report saved. Open Notes to review it.</p>}
                   {noteStatus === 'uncertain' && <p role="alert">Save could not be confirmed. Check Notes before attempting another save to avoid duplicates.</p>}
                   <EyraAgentTaskDraft key={requestVersion.current} answer={result} kind={activeAgent} query={resultQuery} ownerId={ownerId} operationLock={noteLock} />
-                  <ReactMarkdown components={{img:()=>null,a:({children})=><span>{children}</span>}}>{result}</ReactMarkdown>
+                  <div translate="no"><ReactMarkdown components={{img:()=>null,a:({children})=><span>{children}</span>}}>{result}</ReactMarkdown></div>
                   <p className="mt-5 rounded-lg border border-border p-3 text-xs text-muted-foreground">AI interpretation is not scientific verification. For research and funding, consult the original linked sources above before relying on claims, deadlines or eligibility.</p>
                 </div>
               </motion.div>

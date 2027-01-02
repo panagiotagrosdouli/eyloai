@@ -1,5 +1,6 @@
 import { applyTheme } from './theme.js';
 import { DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, normalizeMonitoringNotificationPreferences } from './notification-preferences.mjs';
+import { languageDirection, WORLD_LANGUAGES } from './world-languages.mjs';
 import { resolveInterfaceLocale } from './interface-locale.mjs';
 
 export const DEFAULT_PREFERENCES = {
@@ -17,20 +18,8 @@ export const DEFAULT_PREFERENCES = {
 const STORAGE_KEY = 'eylo_prefs';
 const EVENT = 'eylo:preferences';
 
-export const LANGUAGE_LOCALES = {
-  en: 'en-US',
-  el: 'el-GR',
-  fr: 'fr-FR',
-  de: 'de-DE',
-  es: 'es-ES',
-  it: 'it-IT',
-  pt: 'pt-PT',
-  ar: 'ar-SA',
-  zh: 'zh-CN',
-  ja: 'ja-JP',
-  ko: 'ko-KR',
-  tr: 'tr-TR',
-};
+/** @type {Record<string, string>} */
+export const LANGUAGE_LOCALES = Object.fromEntries(WORLD_LANGUAGES.map(({ code, locale }) => [code, locale]));
 
 const ACCENTS = {
   blue: ['205 67% 34%', '205 58% 42%'],
@@ -87,7 +76,7 @@ export function applyPreferences(preferences = loadPreferences()) {
 
   applyTheme(prefs.theme);
   root.lang = locale.split('-')[0];
-  root.dir = prefs.language === 'ar' ? 'rtl' : 'ltr';
+  root.dir = languageDirection(prefs.language);
   // The default EYLO identity is supplied by light/dark CSS tokens so contrast
   // remains correct in both themes. An explicit personal accent is optional.
   if (prefs.accent === 'blue') {

@@ -186,3 +186,14 @@
 .premium-landing #how-it-works .bg-white {
   background: #fff;
 }
+
+/* Language choice: one small control in every header. */
+.language-select { position: relative; display: inline-flex; min-height: 2.75rem; align-items: center; gap: .4rem; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 28%, transparent); border-radius: .75rem; padding-inline: .6rem; }
+.language-select svg { flex: none; }
+.language-select select { min-height: 2.6rem; max-width: 8.5rem; border: 0; background: transparent !important; color: inherit !important; font-size: .875rem; font-weight: 600; text-overflow: ellipsis; }
+.language-select option { background: #fff; color: #0a1a3d; }
+.language-select:focus-within { outline: 3px solid #24aaf3; outline-offset: 2px; }
+.language-select select:focus { outline: 0; box-shadow: none; }
+.language-select.is-compact { width: 2.75rem; justify-content: center; padding: 0; }
+.language-select.is-compact select { position: absolute; inset: 0; width: 100%; max-width: none; opacity: 0; cursor: pointer; }
+@media (max-width: 30rem) { .language-select select { max-width: 5.5rem; } }

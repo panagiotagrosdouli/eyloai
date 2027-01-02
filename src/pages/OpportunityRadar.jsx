@@ -603,7 +603,7 @@ Rules:
                 </>
               ) : (
                 <>
-                  <div className="prose prose-xs prose-invert max-w-none text-xs leading-relaxed max-h-96 overflow-y-auto">
+                  <div translate="no" className="prose prose-xs prose-invert max-w-none text-xs leading-relaxed max-h-96 overflow-y-auto">
                     <ReactMarkdown>{boardReport}</ReactMarkdown>
                   </div>
                   <button onClick={generateBoardReport} disabled={loadingReport || loading || !allowAi}
