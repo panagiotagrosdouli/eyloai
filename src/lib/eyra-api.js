@@ -2,7 +2,7 @@ import { authorSearchParams } from './author-name-search.mjs';
 import { fetchScholarlyWithDeadline as fetchWithTimeout } from './scholarly-fetch-deadline.mjs';
 import { normalizeDoi } from './citation-verification.mjs';
 import { apiUrl } from './api-url.js';
-import { buildScholarlyQuery } from './scholarly-query.mjs';
+import { buildScholarlyQuery, topicWords } from './scholarly-query.mjs';
 import { discoveryGatewayError } from './discovery-gateway-error.mjs';
 // EYRA Discovery Engine — Real Data Sources
 // OpenAlex, arXiv, Crossref, Europe PMC
@@ -633,10 +633,10 @@ function queryRoot(term) {
 }
 
 function queryTerms(query) {
-  return [...new Set(
+  return topicWords([...new Set(
     normalizedTitle(query).split(' ')
       .filter(term => (term.length > 2 || term === 'ai') && !QUERY_STOP_WORDS.has(term))
-  )];
+  )]);
 }
 
 const TERM_SYNONYMS = {
