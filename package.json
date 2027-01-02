@@ -22,6 +22,8 @@
     "test:e2e:canvas": "node tests/e2e-research-canvas.mjs",
     "test:e2e:settings": "node tests/e2e-settings.mjs",
     "test:e2e:landing": "node tests/e2e-landing-layout.mjs",
+    "test:e2e:home-controls": "node tests/e2e-home-controls.mjs",
+    "test:e2e:every-button": "node tests/e2e-every-button.mjs",
     "test:e2e:import": "node tests/e2e-reference-import.mjs",
     "test:e2e:shared": "node tests/e2e-shared-documents.mjs",
     "test:e2e:stance": "node tests/e2e-evidence-stance.mjs",

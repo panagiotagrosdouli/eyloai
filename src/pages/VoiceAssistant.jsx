@@ -14,6 +14,7 @@ export default function VoiceAssistant() {
   const [transcript, setTranscript] = useState('');
   const [listening, setListening] = useState(false);
   const [running, setRunning] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const preferences = loadPreferences();
@@ -119,6 +120,8 @@ export default function VoiceAssistant() {
         const utterance = new SpeechSynthesisUtterance(spoken);
         utterance.lang = voiceLocale;
         utterance.rate = voiceRate;
+        utterance.onend = utterance.onerror = () => { if (mountedRef.current) setSpeaking(false); };
+        setSpeaking(true);
         window.speechSynthesis.speak(utterance);
       }
     } catch (askError) {
@@ -128,7 +131,7 @@ export default function VoiceAssistant() {
     }
   };
 
-  const stopSpeaking = () => window.speechSynthesis?.cancel();
+  const stopSpeaking = () => { window.speechSynthesis?.cancel(); setSpeaking(false); };
 
   return (
     <div className="eylo-page">
@@ -164,7 +167,7 @@ export default function VoiceAssistant() {
               {running ? <Sparkles size={15} className="animate-pulse" /> : <Search size={15} />}
               {running ? 'Searching sources…' : 'Ask EYRA'}
             </button>
-            <button type="button" onClick={stopSpeaking} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm">
+            <button type="button" disabled={!speaking} onClick={stopSpeaking} className="disabled:opacity-40 inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm">
               <Square size={13} /> Stop voice
             </button>
           </div>

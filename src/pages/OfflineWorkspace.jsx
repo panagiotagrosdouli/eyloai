@@ -240,6 +240,7 @@ function OwnedOfflineWorkspace({ auth }) {
         </button>
         <button
           className={button}
+          disabled={!busy && !snapshot && !passphrase}
           onClick={cancelOperation}
         >
           Lock snapshot

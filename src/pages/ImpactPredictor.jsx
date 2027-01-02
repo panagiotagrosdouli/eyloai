@@ -177,6 +177,8 @@ Return:
           return (
             <button
               key={t.key}
+              type="button"
+              aria-pressed={isActive}
               onClick={() => setPredictType(t.key)}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-lg border text-xs font-semibold transition-all ${
                 isActive ? `bg-primary/10 border-primary/30 text-primary` : 'border-border text-muted-foreground hover:border-border/80 hover:text-foreground'

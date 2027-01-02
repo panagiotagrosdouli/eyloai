@@ -510,7 +510,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
               <EyraSectionLabel label="EYLO Evidence · EYRA Insights" />
               <ConfidenceBadge level={evidenceCoverage} />
             </div>
-            <h2 className="premium-results-title font-heading font-bold text-lg text-foreground">"{results.query}"</h2>
+            <h1 className="premium-results-title font-heading font-bold text-lg text-foreground">"{results.query}"</h1>
             <p className="text-xs text-muted-foreground mt-0.5">
               {(results.papers?.length || 0) + extraPapers.length} papers · {results.researchers?.length || 0} researchers · {results.institutions?.length || 0} institutions
               <span className="ml-2 text-primary/70">· {sourceIndexes.length} scholarly indexes + official funding records</span>
@@ -645,7 +645,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
         </div>
       )}
 
-      <section className="relative mb-6 overflow-hidden rounded-[1.75rem] border border-cyan-200/10 bg-slate-950/75 p-5 sm:p-7">
+      <section className="relative mb-6 overflow-hidden rounded-[1.75rem] border border-cyan-200/10 bg-[#0a1a3d] p-5 sm:p-7">
         <div className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-primary/10 blur-3xl" />
         <div className="relative grid gap-5 lg:grid-cols-[1fr_auto] lg:items-start">
           <div>
