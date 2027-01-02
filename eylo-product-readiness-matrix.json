@@ -1165,7 +1165,7 @@
       "name": "EYLO Universal Search",
       "canonical_product_name": true,
       "route": "/workspace/search",
-      "ui_entry": "src/pages/UniversalSearch.jsx",
+      "ui_entry": "src/pages/WorkspaceSearch.jsx",
       "project_suffix": null,
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "backend_apis": [],
@@ -1207,6 +1207,7 @@
         "src/lib/life-task-target.mjs",
         "src/lib/universal-search-domain.mjs",
         "src/pages/UniversalSearch.jsx",
+        "src/pages/WorkspaceSearch.jsx",
         "src/services/universal-search.js"
       ],
       "automated_test_files": [
