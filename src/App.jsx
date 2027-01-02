@@ -258,3 +258,46 @@ const AuthenticatedApp = () => {
 function App() {
   return (
     <AuthProvider>
+      <QueryClientProvider client={queryClientInstance}>
+        <Router basename={import.meta.env.BASE_URL === '/eyloai/' ? '/eyloai' : '/'}>
+          <WorkspaceNavigationProvider>
+          <ScrollToTop />
+          <RouteErrorBoundary>
+          <Suspense fallback={<PageLoader />}>
+            <PrimaryHostAuth>
+            <Routes>
+              <Route path="/" element={<PublicEntry><Landing /></PublicEntry>} />
+              <Route path="/start" element={<GettingStarted />} />
+              <Route path="/plans" element={<PublicPlans standalone />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/company" element={<CompanyPage />} />
+              <Route path="/company/:section" element={<CompanyPage />} />
+              {/* EYLO's three public academic entry points work without an AI login. */}
+              <Route path="/search" element={<PublicDiscovery />} />
+              <Route path="/discover" element={<PublicEntry workspacePath="/search"><PublicDiscovery /></PublicEntry>} />
+              <Route path="/canvas" element={<PublicEntry workspacePath="/research-canvas"><ResearchCanvas guest /></PublicEntry>} />
+              <Route path="/academics" element={<PublicResearchers />} />
+              <Route path="/find-phd" element={<Navigate to="/careers?q=PhD" replace />} />
+              <Route path="/find-researchers" element={<PublicResearchers />} />
+              <Route path="/careers" element={<PublicEntry workspacePath="/workspace/careers"><PublicCareers /></PublicEntry>} />
+              {/* Authentication pages stay reachable even if session bootstrap fails. */}
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/auth/callback" element={<AuthCallback />} />
+              <Route path="/*" element={<AuthenticatedApp />} />
+            </Routes>
+            </PrimaryHostAuth>
+          </Suspense>
+          </RouteErrorBoundary>
+          </WorkspaceNavigationProvider>
+        </Router>
+        {['preview', 'production'].includes(import.meta.env.VERCEL_ENV) && <Analytics beforeSend={redactAnalyticsEvent} />}
+        <Toaster />
+      </QueryClientProvider>
+    </AuthProvider>
+  )
+}
+
+export default App
