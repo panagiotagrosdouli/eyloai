@@ -51,7 +51,10 @@ test('disposable PostgreSQL integration exercises consent, isolation, revocation
 test('curated restoration replay does not claim coverage for post-snapshot EYRA memory tables', () => {
   const runner = readFileSync(new URL('../scripts/integration/test-local-postgres.py', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.match(runner, /if not bundle_replay:\s+sql\(\(ROOT \/ 'tests\/integration\/eyra-memory-postgres\.sql'\)\.read_text\(\)\)/);
-  assert.ok(runner.includes("restoration_excluded_tables = {'eylo_api_token_events', 'eyra_memory_preferences', 'eyra_memories'}"));
+  const excluded = runner.match(/restoration_excluded_tables = \{([^}]+)\}/)?.[1].match(/[a-z_]+/g).sort();
+  // Exact list: tables newer than the restoration snapshot, and nothing else.
+  assert.deepEqual(excluded, ['eylo_api_token_events', 'eyra_memories', 'eyra_memory_preferences',
+    'shared_document_comments', 'shared_document_members', 'shared_document_versions', 'shared_documents']);
 });
 
 test('forward-only memory update migration requires consent without removing owner deletion', () => {

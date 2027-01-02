@@ -1,0 +1,7 @@
+/** Greek names for pages and menus, keyed by their English label. */
+export const NAVIGATION_LABELS_EL = Object.freeze({
+  'Ask your PDFs': 'Ρώτησε τα PDF σου', 'Does the evidence agree?': 'Συμφωνούν τα στοιχεία;', 'Shared documents': 'Κοινόχρηστα έγγραφα', 'Write a paper': 'Γράψε άρθρο', 'EYLO Create': 'Νέο έγγραφο', 'New document': 'Νέο έγγραφο', 'EYLO Files': 'Αρχεία',
+  Ideas: 'Ιδέες', 'Activity history': 'Ιστορικό δραστηριότητας', 'Time tracker': 'Μέτρηση χρόνου', 'Study planner': 'Πλάνο μελέτης', Habits: 'Συνήθειες', Flashcards: 'Κάρτες μελέτης', Quizzes: 'Κουίζ', 'Task automations': 'Αυτοματισμοί', 'Master roadmap': 'Χάρτης ανάπτυξης',
+  'Research journey': 'Πορεία έρευνας', 'Research gap finder': 'Ερευνητικά κενά', 'Research gaps': 'Ερευνητικά κενά', 'Literature review': 'Βιβλιογραφική ανασκόπηση', 'Knowledge graph': 'Χάρτης γνώσης', Researchers: 'Ερευνητές', 'Funding and calls': 'Χρηματοδότηση και προσκλήσεις', 'Search history': 'Ιστορικό αναζητήσεων', 'Open challenges': 'Ανοιχτές προκλήσεις',
+  Meetings: 'Συναντήσεις', 'For you': 'Για σένα', 'Opportunity review': 'Ευκαιρίες', 'Executive briefing': 'Ενημέρωση', 'Pitch deck': 'Παρουσίαση', 'Grant workspace': 'Αιτήσεις χρηματοδότησης', 'Workspace analytics': 'Στατιστικά χώρου', 'Plans and access': 'Πλάνα και πρόσβαση', Notifications: 'Ειδοποιήσεις', 'Back to': 'Πίσω:', Breadcrumb: 'Διαδρομή', 'Back to previous EYLO page': 'Πίσω στην προηγούμενη σελίδα',
+});

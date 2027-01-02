@@ -16,7 +16,7 @@ import {
   reserveAgentAction, completeAgentAction, finalizeAgentRun, isAgentRunCancelled,
 } from '../server/eyra-run-ledger.mjs';
 import { requestedEyraWrites } from '../src/lib/eyra-write-intent.mjs';
-import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema, waitForProviderRetry, providerRetryWindow } from '../server/eyra-provider-contract.mjs';
+import { inspectOpenAiLimit, describeProviderRefusal, outputText, outputRefusal, normalizeEyraSchema, waitForProviderRetry, providerRetryWindow } from '../server/eyra-provider-contract.mjs';
 import { proposedEyraWriteActions, EYRA_WRITE_PREVIEW_INSTRUCTIONS } from '../server/eyra-write-preview.mjs';
 import { approvedEyraWritesEnabled, sealEyraWriteProposal } from '../server/eyra-field-approval.mjs';
 import { eyraWriteApprovalMode } from '../server/eyra-write-approval-policy.mjs';
@@ -351,6 +351,7 @@ export default async function handler(request, response) {
       console.error('OpenAI request failed', {
         status: openAiResponse.status,
         failureClass: openAiResponse.status === 429 ? limitDetails?.failureClass || 'unclassified_429' : 'upstream_error',
+        ...(openAiResponse.status === 400 ? await describeProviderRefusal(openAiResponse) : {}),
       });
       await releaseUsage(reservation);
       reservation = null;

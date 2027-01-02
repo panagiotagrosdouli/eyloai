@@ -1777,14 +1777,16 @@
         "src/lib/evidence-verification.mjs",
         "src/lib/paper-evidence-scope.mjs",
         "src/lib/paper-summary.mjs",
-        "src/lib/proposal-quality-review.mjs"
+        "src/lib/proposal-quality-review.mjs",
+        "src/pages/EvidenceStance.jsx"
       ],
       "automated_test_files": [
         "tests/citation-verification.test.mjs",
         "tests/evidence-verification.test.mjs",
         "tests/paper-evidence-scope.test.mjs",
         "tests/paper-summary.test.mjs",
-        "tests/proposal-quality-review.test.mjs"
+        "tests/proposal-quality-review.test.mjs",
+        "tests/evidence-stance.test.mjs"
       ],
       "migration_files": []
     },

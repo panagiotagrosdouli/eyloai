@@ -26,9 +26,9 @@ await withEylo('import', async ({ host, signIn }) => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'No horizontal overflow');
 
     await page.goto(`${host}/documents/new?template=paper`);
-    const tools = page.getByRole('region', { name: 'Citations and references' });
-    await tools.getByRole('button', { name: 'Cite Sleep and memory' }).click();
-    await tools.getByLabel('Citation style').selectOption('nature');
+    const tools = page.getByRole('region', { name: el ? 'Παραπομπές και βιβλιογραφία' : 'Citations and references' });
+    await tools.getByRole('button', { name: el ? 'Παράθεση Sleep and memory' : 'Cite Sleep and memory' }).click();
+    await tools.getByLabel(el ? 'Στυλ παραπομπών' : 'Citation style').selectOption('nature');
     await tools.getByText('Smith, J. & Doe, J. Sleep and memory.', { exact: false }).waitFor();
     const downloads = [];
     page.on('download', file => downloads.push(file));
@@ -37,7 +37,7 @@ await withEylo('import', async ({ host, signIn }) => {
     assert.deepEqual(downloads.map(file => file.suggestedFilename()).sort(), ['Untitled-paper.bib', 'Untitled-paper.tex']);
     assert.match(await readFile(await downloads.find(file => file.suggestedFilename().endsWith('.tex')).path(), 'utf8'), /\\citep\{smith2021-[0-9a-f]{8}\}/);
     await page.evaluate(() => { new MutationObserver(list => { for (const item of list) for (const node of item.addedNodes) if (node.tagName === 'IFRAME') node.addEventListener('load', () => { window.__printed = node.contentDocument.body.innerText; node.contentWindow.print = () => {}; }, true); }).observe(document.body, { childList: true }); });
-    await tools.getByRole('button', { name: 'Print or save as PDF' }).click();
+    await tools.getByRole('button', { name: el ? 'Εκτύπωση ή αποθήκευση PDF' : 'Print or save as PDF' }).click();
     await page.waitForFunction(() => /References/.test(window.__printed || ''));
     assert.deepEqual(errors, []);
     await context.close();

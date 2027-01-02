@@ -35,6 +35,7 @@
     "/documents/:id",
     "/documents/new",
     "/dreamteam",
+    "/evidence-check",
     "/eyra",
     "/files",
     "/flashcards",
@@ -863,20 +864,27 @@
       "id": 30,
       "name": "EYLO AI Verification",
       "implementation_status": "Partially implemented",
-      "declared_routes": [],
+      "declared_routes": [
+        {
+          "path": "/evidence-check",
+          "source": "src/pages/EvidenceStance.jsx"
+        }
+      ],
       "source_files": [
         "src/lib/citation-verification.mjs",
         "src/lib/evidence-verification.mjs",
         "src/lib/paper-evidence-scope.mjs",
         "src/lib/paper-summary.mjs",
-        "src/lib/proposal-quality-review.mjs"
+        "src/lib/proposal-quality-review.mjs",
+        "src/pages/EvidenceStance.jsx"
       ],
       "automated_test_files": [
         "tests/citation-verification.test.mjs",
         "tests/evidence-verification.test.mjs",
         "tests/paper-evidence-scope.test.mjs",
         "tests/paper-summary.test.mjs",
-        "tests/proposal-quality-review.test.mjs"
+        "tests/proposal-quality-review.test.mjs",
+        "tests/evidence-stance.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },

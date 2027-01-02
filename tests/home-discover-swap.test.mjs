@@ -27,7 +27,7 @@ test('Home links, signed-in entry, logo and breadcrumbs use the original dashboa
     assert.match(links[0][1], /\bto="\/home"/, region + ' logo must navigate to Home');
     assert.ok(links[0][1].includes('aria-label="' + expectedLabel + '"'), region + ' logo must have an accessible name');
   }
-  assert.match(breadcrumbs, /<Link to="\/home".*>Home<\/Link>/);
+  assert.match(breadcrumbs, /<Link to="\/home".*>\{t\('Home'\)\}<\/Link>/);
   assert.match(app, /const PublicEntry = \(\{ children, workspacePath = '\/home' \}\)/);
   assert.doesNotMatch(publicSearch, /<Link to="\/home"[^>]*>Discover<\/Link>/);
   assert.match(publicSearch, /const \{ status: authStatus, user, initializeAuth \} = useAuth\(\)/);

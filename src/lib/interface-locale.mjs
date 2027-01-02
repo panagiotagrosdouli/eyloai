@@ -1,3 +1,5 @@
+import { NAVIGATION_LABELS_EL } from './navigation/labels-el.mjs';
+
 // Interface locale availability is independent of EYRA response languages.
 // The shell catalog covers navigation and shared controls. Domain-specific
 // scientific copy can fall back to English until it has been reviewed.
@@ -43,7 +45,7 @@ export function getInterfaceLocale(storage = undefined) {
 
 export function translateInterface(locale, key) {
   const resolved = resolveInterfaceLocale(locale);
-  return CORE_TRANSLATIONS[resolved]?.[key] || CORE_TRANSLATIONS.en[key] || key;
+  return CORE_TRANSLATIONS[resolved]?.[key] || (resolved === 'el' && Object.hasOwn(NAVIGATION_LABELS_EL, key) ? NAVIGATION_LABELS_EL[key] : '') || CORE_TRANSLATIONS.en[key] || key;
 }
 
 export function subscribeInterfaceLocale(callback) {
