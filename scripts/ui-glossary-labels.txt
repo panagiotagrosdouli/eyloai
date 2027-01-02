@@ -1,0 +1,29 @@
+en|Paused|Question|Goal|Feedback|Study|Normal|Personal|Work|Team|Ideas|Quizzes|Subject|Due today|Open source|Clear filters
+el|Σε παύση|Ερώτημα|Στόχος|Σχόλια|Μελέτη|Κανονική|Προσωπικά|Δουλειά|Ομάδα|Ιδέες|Κουίζ|Μάθημα|Για σήμερα|Άνοιγμα πηγής|Καθαρισμός φίλτρων
+fr|En pause|Question|Objectif|Commentaires|Étude|Normale|Personnel|Travail|Équipe|Idées|Quiz|Matière|À rendre aujourd’hui|Ouvrir la source|Effacer les filtres
+de|Pausiert|Frage|Ziel|Feedback|Studium|Normal|Persönlich|Arbeit|Team|Ideen|Quizze|Fach|Heute fällig|Quelle öffnen|Filter zurücksetzen
+es|En pausa|Pregunta|Objetivo|Comentarios|Estudio|Normal|Personal|Trabajo|Equipo|Ideas|Cuestionarios|Asignatura|Para hoy|Abrir fuente|Quitar filtros
+it|In pausa|Domanda|Obiettivo|Commenti|Studio|Normale|Personale|Lavoro|Gruppo|Idee|Quiz|Materia|Scade oggi|Apri fonte|Azzera filtri
+pt|Em pausa|Pergunta|Meta|Comentários|Estudo|Normal|Pessoal|Trabalho|Equipe|Ideias|Questionários|Disciplina|Para hoje|Abrir fonte|Limpar filtros
+nl|Gepauzeerd|Vraag|Doel|Feedback|Studie|Normaal|Persoonlijk|Werk|Team|Ideeën|Quizzen|Vak|Vandaag|Bron openen|Filters wissen
+pl|Wstrzymane|Pytanie|Cel|Opinie|Nauka|Normalny|Osobiste|Praca|Zespół|Pomysły|Quizy|Przedmiot|Na dziś|Otwórz źródło|Wyczyść filtry
+ro|În pauză|Întrebare|Obiectiv|Feedback|Studiu|Normală|Personal|Muncă|Echipă|Idei|Chestionare|Materie|Pentru astăzi|Deschide sursa|Șterge filtrele
+ru|Приостановлено|Вопрос|Цель|Отзывы|Учёба|Обычный|Личное|Работа|Команда|Идеи|Тесты|Предмет|На сегодня|Открыть источник|Сбросить фильтры
+uk|Призупинено|Питання|Ціль|Відгуки|Навчання|Звичайний|Особисте|Робота|Команда|Ідеї|Тести|Предмет|На сьогодні|Відкрити джерело|Скинути фільтри
+tr|Duraklatıldı|Soru|Hedef|Geri bildirim|Çalışma|Normal|Kişisel|İş|Ekip|Fikirler|Testler|Ders|Bugün|Kaynağı aç|Filtreleri temizle
+ar|متوقف مؤقتًا|سؤال|هدف|الملاحظات والآراء|دراسة|عادية|شخصي|عمل|الفريق|الأفكار|الاختبارات|المادة|مستحق اليوم|فتح المصدر|مسح عوامل التصفية
+fa|متوقف‌شده|پرسش|هدف|بازخورد|مطالعه|عادی|شخصی|کار|گروه|ایده‌ها|آزمون‌ها|درس|موعد امروز|باز کردن منبع|پاک کردن فیلترها
+ur|موقوف|سوال|ہدف|رائے|مطالعہ|عام|ذاتی|کام|ٹیم|خیالات|کوئز|مضمون|آج کے لیے|ماخذ کھولیں|فلٹر صاف کریں
+hi|रुका हुआ|प्रश्न|लक्ष्य|प्रतिक्रिया|अध्ययन|सामान्य|व्यक्तिगत|काम|टीम|विचार|क्विज़|विषय|आज के लिए|स्रोत खोलें|फ़िल्टर हटाएँ
+bn|বিরতিতে|প্রশ্ন|লক্ষ্য|মতামত|পড়াশোনা|সাধারণ|ব্যক্তিগত|কাজ|দল|ধারণা|কুইজ|বিষয়|আজকের জন্য|উৎস খুলুন|ফিল্টার মুছুন
+mr|थांबवले|प्रश्न|ध्येय|अभिप्राय|अभ्यास|सामान्य|वैयक्तिक|काम|संघ|कल्पना|प्रश्नमंजुषा|विषय|आजसाठी|स्रोत उघडा|फिल्टर काढा
+ta|இடைநிறுத்தப்பட்டது|கேள்வி|இலக்கு|கருத்து|படிப்பு|சாதாரண|தனிப்பட்ட|வேலை|குழு|யோசனைகள்|வினாடி வினாக்கள்|பாடம்|இன்றைக்கு|மூலத்தைத் திற|வடிகட்டிகளை நீக்கு
+te|విరామంలో|ప్రశ్న|లక్ష్యం|అభిప్రాయం|అధ్యయనం|సాధారణం|వ్యక్తిగతం|పని|బృందం|ఆలోచనలు|క్విజ్‌లు|విషయం|ఈరోజుకు|మూలాన్ని తెరవండి|ఫిల్టర్‌లను తీసివేయండి
+th|หยุดชั่วคราว|คำถาม|เป้าหมาย|ความคิดเห็น|การเรียน|ปกติ|ส่วนตัว|งาน|ทีม|ไอเดีย|แบบทดสอบ|วิชา|ครบกำหนดวันนี้|เปิดแหล่งที่มา|ล้างตัวกรอง
+vi|Tạm dừng|Câu hỏi|Mục tiêu|Góp ý|Học tập|Bình thường|Cá nhân|Công việc|Nhóm|Ý tưởng|Câu đố|Môn học|Hạn hôm nay|Mở nguồn|Xóa bộ lọc
+id|Dijeda|Pertanyaan|Tujuan|Masukan|Belajar|Normal|Pribadi|Pekerjaan|Tim|Ide|Kuis|Mata pelajaran|Jatuh tempo hari ini|Buka sumber|Bersihkan filter
+ms|Dijeda|Soalan|Matlamat|Maklum balas|Belajar|Biasa|Peribadi|Kerja|Pasukan|Idea|Kuiz|Mata pelajaran|Perlu siap hari ini|Buka sumber|Kosongkan penapis
+tl|Naka-pause|Tanong|Layunin|Puna|Pag-aaral|Karaniwan|Personal|Trabaho|Koponan|Mga ideya|Mga pagsusulit|Asignatura|Para ngayon|Buksan ang pinagmulan|Alisin ang mga filter
+zh|已暂停|问题|目标|反馈|学习|普通|个人|工作|团队|想法|测验|科目|今天到期|打开来源|清除筛选
+ja|一時停止中|質問|目標|フィードバック|勉強|通常|個人|仕事|チーム|アイデア|クイズ|科目|今日が期限|出典を開く|フィルターを解除
+ko|일시중지됨|질문|목표|의견|공부|보통|개인|업무|팀|아이디어|퀴즈|과목|오늘 마감|출처 열기|필터 지우기

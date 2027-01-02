@@ -20,6 +20,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { publicWorkspaceHref } from "@/lib/public-workspace-journey.mjs";
 import { useInterfaceLocale } from "@/hooks/useInterfaceLocale";
 import { saveInterfaceLocale } from "@/lib/interface-locale.mjs";
+import { WORLD_LANGUAGES } from "@/lib/world-languages.mjs";
 import { landingCopy } from "@/lib/landing-copy.mjs";
 import "./landing.css";
 import "./landing-stage.css";
@@ -95,7 +96,7 @@ export default function Landing() {
     return () => window.removeEventListener("keydown", escape);
   }, [menuOpen]);
   return (
-    <div lang={language} className="eylo-company premium-landing min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
+    <div lang={temporaryLanguage || locale} className="eylo-company premium-landing min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--company-surface)] focus:px-4 focus:py-3 focus:shadow-lg"
@@ -179,13 +180,12 @@ export default function Landing() {
         <div className="mx-auto flex max-w-[1480px] flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <label className="inline-flex min-h-11 shrink-0 items-center gap-2 font-semibold">
             {language === "el" ? "Γλώσσα" : "Language"}
-            <select className="min-h-11 rounded-lg border border-[var(--company-border)] bg-[var(--company-surface)] px-2 focus-visible:outline-2" value={language}
+            <select translate="no" className="min-h-11 rounded-lg border border-[var(--company-border)] bg-[var(--company-surface)] px-2 focus-visible:outline-2" value={temporaryLanguage || locale}
               onChange={event => {
                 const next = event.target.value;
                 setTemporaryLanguage(saveInterfaceLocale(next) ? null : next);
               }}>
-              <option value="en">English</option>
-              <option value="el">Ελληνικά</option>
+              {WORLD_LANGUAGES.map(({ code, name }) => <option key={code} value={code} lang={code}>{name}</option>)}
             </select>
           </label>
           {temporaryLanguage && <span role="status">{language === "el" ? "Η επιλογή ισχύει μόνο σε αυτή τη σελίδα." : "Language applies to this page only."}</span>}

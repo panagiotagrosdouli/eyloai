@@ -4,6 +4,7 @@ import { ArrowRight, Bookmark, FolderOpen, Loader2, Search, Sparkles } from 'luc
 import { buildUserProfile } from '@/lib/second-brain';
 import { getLocalGreeting } from '@/lib/local-greeting';
 import { promiseWithTimeout } from '@/lib/promise-timeout';
+import { getPreferenceLocale } from '@/lib/preferences';
 import { useCapabilities } from '@/lib/capabilities';
 import { useAuth } from '@/lib/AuthContext';
 import { visibleOwnerProfileState } from '@/lib/auth/owner-scoped-profile.mjs';
@@ -40,7 +41,7 @@ const MODES = [
 
 const counted = (count, one, many) => `${count} ${count === '1' ? one : many}`;
 const TYPE_ICONS = { Project: FolderOpen, Paper: Bookmark, Search };
-const dateFormat = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateFormat = { format: time => new Intl.DateTimeFormat(getPreferenceLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(time) };
 
 export default function EyraHome({ onSearch }) {
   const [profileState, setProfileState] = useState({ ownerId: null, data: null, loaded: false, error: false });

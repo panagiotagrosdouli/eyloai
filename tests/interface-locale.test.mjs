@@ -4,7 +4,8 @@ import { DEFAULT_INTERFACE_LOCALE, INTERFACE_LOCALES, getInterfaceLocale, resolv
 
 test('interface locale supports the reviewed workspace languages', () => {
   assert.equal(DEFAULT_INTERFACE_LOCALE, 'en');
-  assert.deepEqual(INTERFACE_LOCALES, ['en', 'el', 'fr', 'de', 'es', 'it', 'pt', 'ar', 'zh', 'ja', 'ko', 'tr']);
+  for (const code of ['en', 'el', 'fr', 'de', 'es', 'it', 'pt', 'ar', 'zh', 'ja', 'ko', 'tr', 'hi', 'bn', 'ru', 'id', 'vi', 'fa', 'ur']) assert.ok(INTERFACE_LOCALES.includes(code), code);
+  assert.equal(resolveInterfaceLocale('fil-PH'), 'tl');
   assert.equal(resolveInterfaceLocale('el-GR'), 'el');
   assert.equal(resolveInterfaceLocale('ar'), 'ar');
   assert.equal(resolveInterfaceLocale('zh-Hant'), 'zh');

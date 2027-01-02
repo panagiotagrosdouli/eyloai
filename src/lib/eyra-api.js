@@ -1,3 +1,4 @@
+import { authorSearchParams } from './author-name-search.mjs';
 import { fetchScholarlyWithDeadline as fetchWithTimeout } from './scholarly-fetch-deadline.mjs';
 import { normalizeDoi } from './citation-verification.mjs';
 import { apiUrl } from './api-url.js';
@@ -230,8 +231,7 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
   try {
     const page = Math.min(200, Math.max(1, Number(strictOptions.page) || 1));
     const country = /^[A-Z]{2}$/.test(String(strictOptions.country || '').toUpperCase()) ? String(strictOptions.country).toUpperCase() : '';
-    const countryFilter = country ? `&filter=last_known_institutions.country_code:${country}` : '';
-    const directUrl = `${OPENALEX_BASE}/authors?search=${encodeURIComponent(query)}&per_page=${limit}&page=${page}&sort=relevance_score:desc${countryFilter}${OPENALEX_CONTACT}`;
+    const directUrl = `${OPENALEX_BASE}/authors?${new URLSearchParams(authorSearchParams(query, country))}&per_page=${limit}&page=${page}&sort=relevance_score:desc${OPENALEX_CONTACT}`;
     const res = await fetchResearchSource('openalex_authors', query, limit, 'relevance', directUrl, { ...strictOptions, page, country });
     if (!res.ok) throw new Error(`OpenAlex author request failed: ${res.status}`);
     const data = await res.json();
