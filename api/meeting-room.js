@@ -229,7 +229,7 @@ export default async function handler(request, response) {
       const startedAt = new Date().toISOString();
       await db(supabase, `meetings?id=eq.${encodeURIComponent(meeting.id)}&user_id=eq.${encodeURIComponent(user.id)}`, {
         method: 'PATCH', headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ data: { ...data, native_video: true, native_status: 'live', livekit_room_name: roomName, livekit_started_at: startedAt } }),
+        body: JSON.stringify({ data: { ...data, status: 'in_progress', native_video: true, native_status: 'live', livekit_room_name: roomName, livekit_started_at: startedAt } }),
       });
       meeting.data = { ...data, livekit_started_at: startedAt };
     } else if (action === 'end') {
@@ -237,7 +237,7 @@ export default async function handler(request, response) {
       if (media) await roomClient(media).deleteRoom(roomName);
       await db(supabase, `meetings?id=eq.${encodeURIComponent(meeting.id)}&user_id=eq.${encodeURIComponent(user.id)}`, {
         method: 'PATCH', headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ data: { ...data, native_status: 'ended', livekit_ended_at: new Date().toISOString() } }),
+        body: JSON.stringify({ data: { ...data, status: data.status === 'in_progress' ? 'completed' : data.status, native_status: 'ended', livekit_ended_at: new Date().toISOString() } }),
       });
       return send(response, 200, { ended: true });
     } else {
