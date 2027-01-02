@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookMarked, FileDown, Loader2, Plus, Quote, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { useInterfaceLocale } from '@/hooks/useInterfaceLocale';
+import { MANUSCRIPT_EL } from '@/lib/manuscript-copy.mjs';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { fetchCitationMetadata } from '@/lib/citation-metadata';
 import {
@@ -45,6 +47,8 @@ function ReferenceText({ value }) {
  * this panel shows and exports the formatted citations and reference list.
  */
 export default function ManuscriptTools({ ownerId, body, name, disabled, onInsert, extraPapers = NONE, onCite = undefined }) {
+  const { locale } = useInterfaceLocale();
+  const t = useCallback((text, values = {}) => ((locale === 'el' && MANUSCRIPT_EL[text]) || text).replace(/\{(\w+)\}/g, (whole, key) => values[key] ?? whole), [locale]);
   const [library, setPapers] = useState([]);
   // A shared document also carries the papers its other authors cited.
   const papers = useMemo(() => {
@@ -136,7 +140,7 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
     if (!keys.length) return;
     onCite?.(list);
     onInsert(`[${keys.map(key => `@${key}`).join('; ')}]`);
-    setMessage(`${keys.length === 1 ? 'Citation' : `${keys.length} citations`} added at the cursor.`);
+    setMessage(keys.length === 1 ? t('Citation added at the cursor.') : t('{n} citations added at the cursor.', { n: keys.length }));
     setChosen([]);
   };
 
@@ -161,9 +165,9 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
         frame.contentWindow.print();
       } else if (format === 'md') download(manuscriptMarkdown(compiled), filename('formatted.md'), 'text/markdown;charset=utf-8');
       else download(toBibTeX(compiled.references.map(item => item.paper), { keyFor: citationKey }), filename('bib'), 'application/x-bibtex;charset=utf-8');
-      if (alive.current) setMessage(compiled.unresolved.length || compiled.malformed.length ? 'Exported. Some citations could not be matched and were left as they are.' : 'Exported.');
+      if (alive.current) setMessage(t(compiled.unresolved.length || compiled.malformed.length ? 'Exported. Some citations could not be matched and were left as they are.' : 'Exported.'));
     } catch {
-      if (alive.current) setMessage('The file could not be created. Your draft is unchanged.');
+      if (alive.current) setMessage(t('The file could not be created. Your draft is unchanged.'));
     } finally {
       if (alive.current) setExporting(false);
     }
@@ -186,7 +190,7 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
       if (!alive.current || controller.signal.aborted) return;
       setDraft(checkSectionDraft(typeof answer === 'string' ? answer : answer?.text, selected).draft);
     } catch (failure) {
-      if (alive.current) setDraftError(controller.signal.aborted ? 'Drafting was cancelled or took too long.' : failure?.message || 'EYRA is unavailable. Try again.');
+      if (alive.current) setDraftError(t(controller.signal.aborted ? 'Drafting was cancelled or took too long.' : failure?.message || 'EYRA is unavailable. Try again.'));
     } finally {
       window.clearTimeout(timer);
       draftRequest.current = null;
@@ -195,13 +199,13 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
   };
 
   return (
-    <section aria-labelledby="manuscript-tools-heading" className="mt-5 min-w-0 rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
+    <section lang={locale} aria-labelledby="manuscript-tools-heading" className="mt-5 min-w-0 rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="manuscript-tools-heading" className="flex items-center gap-2 text-lg font-semibold"><BookMarked size={18} className="text-primary" aria-hidden="true" />Citations and references</h2>
-          <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">Cite papers from your Library. The reference list is written for you.</p>
+          <h2 id="manuscript-tools-heading" className="flex items-center gap-2 text-lg font-semibold"><BookMarked size={18} className="text-primary" aria-hidden="true" />{t('Citations and references')}</h2>
+          <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">{t('Cite papers from your Library. The reference list is written for you.')}</p>
         </div>
-        <label className="text-xs font-semibold text-muted-foreground">Citation style
+        <label className="text-xs font-semibold text-muted-foreground">{t('Citation style')}
           <select value={style} onChange={event => chooseStyle(event.target.value)} className="mt-1 block min-h-11 rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground">
             {CITATION_STYLES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
@@ -210,32 +214,32 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
 
       <div className="mt-5 grid gap-6 lg:grid-cols-2">
         <div className="min-w-0">
-          <label htmlFor="cite-search" className="text-sm font-semibold">Your Library</label>
+          <label htmlFor="cite-search" className="text-sm font-semibold">{t('Your Library')}</label>
           <div className="relative mt-2">
             <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input id="cite-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Title, author or year" className="min-h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground" />
+            <input id="cite-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Title, author or year')} className="min-h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground" />
           </div>
-          {state === 'loading' && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" />Loading your papers…</p>}
-          {state === 'failed' && <p role="alert" className="mt-3 text-sm">Your Library could not be loaded. <button type="button" onClick={() => void load()} className="min-h-11 font-semibold text-primary underline">Try again</button></p>}
-          {state === 'ready' && !papers.length && <p className="mt-3 text-sm leading-6 text-muted-foreground">You have no saved papers yet. <Link to="/search" className="font-semibold text-primary underline">Find papers</Link> and save the ones you want to cite.</p>}
-          {state === 'ready' && papers.length > 0 && !matches.length && <p className="mt-3 text-sm text-muted-foreground">No saved paper matches that search.</p>}
+          {state === 'loading' && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" />{t('Loading your papers…')}</p>}
+          {state === 'failed' && <p role="alert" className="mt-3 text-sm">{t('Your Library could not be loaded.')} <button type="button" onClick={() => void load()} className="min-h-11 font-semibold text-primary underline">{t('Try again')}</button></p>}
+          {state === 'ready' && !papers.length && <p className="mt-3 text-sm leading-6 text-muted-foreground">{t('You have no saved papers yet.')} <Link to="/search" className="font-semibold text-primary underline">{t('Find papers')}</Link> {t('and save the ones you want to cite.')}</p>}
+          {state === 'ready' && papers.length > 0 && !matches.length && <p className="mt-3 text-sm text-muted-foreground">{t('No saved paper matches that search.')}</p>}
           {matches.length > 0 && <ul className="mt-3 max-h-80 divide-y divide-border overflow-y-auto overscroll-contain rounded-lg border border-border">
             {matches.slice(0, 60).map(paper => {
               const record = citationRecord(paper);
-              const who = !record.authors.length ? 'Author not recorded' : record.authors.length === 2 ? `${record.authors[0].family} and ${record.authors[1].family}` : `${record.authors[0].family}${record.authors.length > 2 ? ' et al.' : ''}`;
+              const who = !record.authors.length ? t('Author not recorded') : record.authors.length === 2 ? `${record.authors[0].family} and ${record.authors[1].family}` : `${record.authors[0].family}${record.authors.length > 2 ? ' et al.' : ''}`;
               const retracted = paper.is_retracted === true || paper.publication_status === 'retracted';
               return <li key={paper.id} className="flex items-start gap-2 p-2.5">
                 <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 py-1">
                   <input type="checkbox" checked={chosen.includes(paper.id)} onChange={() => toggle(paper.id)} className="mt-1 h-4 w-4 shrink-0 accent-primary" />
-                  <span className="min-w-0 text-sm leading-5"><span className="line-clamp-2 break-words font-medium">{paper.title}</span><span className="text-xs text-muted-foreground">{who}, {record.year || 'no year'}</span>{retracted && <span className="ml-2 text-xs font-semibold text-destructive">Retracted</span>}</span>
+                  <span className="min-w-0 text-sm leading-5"><span className="line-clamp-2 break-words font-medium">{paper.title}</span><span className="text-xs text-muted-foreground">{who}, {record.year || t('no year')}</span>{retracted && <span className="ml-2 text-xs font-semibold text-destructive">{t('Retracted')}</span>}</span>
                 </label>
-                <button type="button" disabled={disabled} onClick={() => cite([paper])} aria-label={`Cite ${paper.title}`} className={`${button} shrink-0`}><Quote size={14} aria-hidden="true" />Cite</button>
+                <button type="button" disabled={disabled} onClick={() => cite([paper])} aria-label={`${t('Cite')} ${paper.title}`} className={`${button} shrink-0`}><Quote size={14} aria-hidden="true" />{t('Cite')}</button>
               </li>;
             })}
           </ul>}
-          {matches.length > 60 && <p className="mt-2 text-xs text-muted-foreground">Showing 60 of {matches.length}. Search to narrow the list.</p>}
-          {state === 'ready' && !complete && <p className="mt-2 text-xs text-muted-foreground">Your 2,000 most recent papers are shown.</p>}
-          {chosen.length > 1 && <button type="button" disabled={disabled} onClick={() => cite(selected)} className={`${button} mt-3`}><Quote size={14} aria-hidden="true" />Cite {chosen.length} together</button>}
+          {matches.length > 60 && <p className="mt-2 text-xs text-muted-foreground">{t('Showing 60 of {n}. Search to narrow the list.', { n: matches.length })}</p>}
+          {state === 'ready' && !complete && <p className="mt-2 text-xs text-muted-foreground">{t('Your 2,000 most recent papers are shown.')}</p>}
+          {chosen.length > 1 && <button type="button" disabled={disabled} onClick={() => cite(selected)} className={`${button} mt-3`}><Quote size={14} aria-hidden="true" />{t('Cite {n} together', { n: chosen.length })}</button>}
           <p role="status" aria-live="polite" className="mt-2 min-h-5 text-xs text-muted-foreground">{message}</p>
         </div>
 
@@ -245,49 +249,49 @@ export default function ManuscriptTools({ ownerId, body, name, disabled, onInser
             ? <ol className="mt-2 max-h-80 space-y-3 overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-4 text-sm leading-6">
               {compiled.references.map(item => <li key={item.key} className="break-words pl-6 -indent-6">{item.number !== null && (style === 'ieee' ? `[${item.number}] ` : `${item.number}. `)}<ReferenceText value={item.text} /></li>)}
             </ol>
-            : <p className="mt-2 rounded-lg border border-dashed border-border p-4 text-sm leading-6 text-muted-foreground">Place the cursor in your text and choose Cite. The paper appears here in the style you picked.</p>}
+            : <p className="mt-2 rounded-lg border border-dashed border-border p-4 text-sm leading-6 text-muted-foreground">{t('Place the cursor in your text and choose Cite. The paper appears here in the style you picked.')}</p>}
           {state === 'ready' && (compiled.issues.length > 0 || compiled.unresolved.length > 0 || compiled.malformed.length > 0) && <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-            <p className="flex items-center gap-2 font-semibold"><AlertTriangle size={15} aria-hidden="true" />Check before you submit</p>
+            <p className="flex items-center gap-2 font-semibold"><AlertTriangle size={15} aria-hidden="true" />{t('Check before you submit')}</p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
-              {compiled.issues.map(issue => <li key={issue.key + issue.message} className={issue.severity === 'high' ? 'font-semibold text-destructive' : ''}>{issue.message}</li>)}
-              {compiled.unresolved.map(key => <li key={key}>No saved paper matches <code className="break-all">@{key}</code>.</li>)}
-              {compiled.malformed.map(item => <li key={item}>This citation is not readable: <code className="break-all">{item}</code></li>)}
+              {compiled.issues.map(issue => <li key={issue.key + issue.message} className={issue.severity === 'high' ? 'font-semibold text-destructive' : ''}>{issue.missing ? t('"{title}" has no {missing} on record.', { title: issue.title, missing: issue.missing.map(item => t(item)).join(', ') }) : t('"{title}" is marked as retracted.', { title: issue.title })}</li>)}
+              {compiled.unresolved.map(key => <li key={key}>{t('No saved paper matches')} <code className="break-all">@{key}</code>.</li>)}
+              {compiled.malformed.map(item => <li key={item}>{t('This citation is not readable:')} <code className="break-all">{item}</code></li>)}
             </ul>
           </div>}
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('docx')} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{exporting ? <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" /> : <FileDown size={15} aria-hidden="true" />}Export to Word</button>
-            <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('md')} className={button}>Formatted Markdown</button>
+            <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('docx')} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{exporting ? <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" /> : <FileDown size={15} aria-hidden="true" />}{t('Export to Word')}</button>
+            <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('md')} className={button}>{t('Formatted Markdown')}</button>
             <button type="button" disabled={disabled || exporting || !compiled.references.length} onClick={() => void exportPaper('bib')} className={button}>BibTeX</button>
             <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('tex')} className={button}>LaTeX</button>
-            <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('pdf')} className={button}>Print or save as PDF</button>
+            <button type="button" disabled={disabled || exporting || state !== 'ready'} onClick={() => void exportPaper('pdf')} className={button}>{t('Print or save as PDF')}</button>
           </div>
         </div>
       </div>
 
       <details className="mt-6 border-t border-border pt-4">
-        <summary className="cursor-pointer py-3 text-sm font-semibold">Draft a section with EYRA</summary>
+        <summary className="cursor-pointer py-3 text-sm font-semibold">{t('Draft a section with EYRA')}</summary>
         <div className="mt-2 grid gap-4 lg:grid-cols-2">
           <div className="space-y-3">
-            <p className="text-sm leading-6 text-muted-foreground">Tick up to {MAX_DRAFT_SOURCES} papers above. EYRA reads their saved abstracts, not the full papers, and may cite only those.</p>
-            <label className="block text-xs font-semibold text-muted-foreground">Section
+            <p className="text-sm leading-6 text-muted-foreground">{t('Tick up to 8 papers above. EYRA reads their saved abstracts, not the full papers, and may cite only those.')}</p>
+            <label className="block text-xs font-semibold text-muted-foreground">{t('Section')}
               <select value={section} onChange={event => setSection(event.target.value)} className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-                {['Abstract', 'Introduction', 'Related work', 'Methods', 'Discussion', 'Conclusion'].map(item => <option key={item}>{item}</option>)}
+                {['Abstract', 'Introduction', 'Related work', 'Methods', 'Discussion', 'Conclusion'].map(item => <option key={item} value={item}>{t(item)}</option>)}
               </select>
             </label>
-            <label className="block text-xs font-semibold text-muted-foreground">Your notes
-              <textarea value={notes} onChange={event => setNotes(event.target.value)} maxLength={3000} rows={4} placeholder="Your question, your argument, what you did or found" className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm leading-6 text-foreground" />
+            <label className="block text-xs font-semibold text-muted-foreground">{t('Your notes')}
+              <textarea value={notes} onChange={event => setNotes(event.target.value)} maxLength={3000} rows={4} placeholder={t('Your question, your argument, what you did or found')} className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm leading-6 text-foreground" />
             </label>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" disabled={drafting || !selected.length || selected.length > MAX_DRAFT_SOURCES} onClick={() => void draftSection()} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{drafting && <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" />}{drafting ? 'Drafting…' : 'Draft section'}</button>
-              {drafting && <button type="button" onClick={() => draftRequest.current?.abort()} className={button}>Cancel</button>}
-              <span className="text-xs text-muted-foreground">{selected.length} selected. Your notes and these abstracts are sent to EYRA.</span>
+              <button type="button" disabled={drafting || !selected.length || selected.length > MAX_DRAFT_SOURCES} onClick={() => void draftSection()} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{drafting && <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" />}{t(drafting ? 'Drafting…' : 'Draft section')}</button>
+              {drafting && <button type="button" onClick={() => draftRequest.current?.abort()} className={button}>{t('Cancel')}</button>}
+              <span className="text-xs text-muted-foreground">{t('{n} selected. Your notes and these abstracts are sent to EYRA.', { n: selected.length })}</span>
             </div>
             {draftError && <p role="alert" className="text-sm text-destructive">{draftError}</p>}
           </div>
           {draft && <div className="min-w-0 rounded-lg border border-border bg-background p-4">
-            <p className="text-xs font-semibold text-muted-foreground">Draft. Check every claim against the paper it cites.</p>
+            <p className="text-xs font-semibold text-muted-foreground">{t('Draft. Check every claim against the paper it cites.')}</p>
             <p className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-6">{compileManuscript(draft, papers, style).text}</p>
-            <button type="button" disabled={disabled} onClick={() => { onInsert(`\n\n${draft}\n\n`); setDraft(''); setMessage('Draft added at the cursor.'); }} className={`${button} mt-3`}><Plus size={14} aria-hidden="true" />Insert into my paper</button>
+            <button type="button" disabled={disabled} onClick={() => { onInsert(`\n\n${draft}\n\n`); setDraft(''); setMessage(t('Draft added at the cursor.')); }} className={`${button} mt-3`}><Plus size={14} aria-hidden="true" />{t('Insert into my paper')}</button>
           </div>}
         </div>
       </details>

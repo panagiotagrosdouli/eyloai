@@ -19,21 +19,21 @@ export default function WorkspaceBreadcrumbs() {
     <div className="eylo-breadcrumb-bar mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-5 gap-y-1 px-5 pt-4 sm:px-8">
       <Link to={previousHref || navigation.backPath}
         onClick={() => { if (!previousHref) discardDirectEntry(); }}
-        aria-label={previousHref ? 'Back to previous EYLO page' : 'Back to ' + navigation.backLabel}
+        aria-label={previousHref ? t('Back to previous EYLO page') : `${t('Back to')} ${t(navigation.backLabel)}`}
         className="eylo-way-button inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground hover:border-primary/40 hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
         <ArrowLeft size={15} aria-hidden="true" />
-        {previousHref ? t('Back') : 'Back to ' + navigation.backLabel}
+        {previousHref ? t('Back') : `${t('Back to')} ${t(navigation.backLabel)}`}
       </Link>
       {!compact && (
-      <nav aria-label="Breadcrumb" className="min-w-0 basis-full sm:flex-1">
+      <nav aria-label={t('Breadcrumb')} className="min-w-0 basis-full sm:flex-1">
         <ol className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <li><Link to="/home" className="inline-flex min-h-11 items-center rounded-sm hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Home</Link></li>
+          <li><Link to="/home" className="inline-flex min-h-11 items-center rounded-sm hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{t('Home')}</Link></li>
           {navigation.crumbs.map((crumb, index) => (
             <li key={index} className="inline-flex min-h-11 min-w-0 items-center gap-2">
               <span aria-hidden="true">/</span>
               {crumb.path
-                ? <Link to={crumb.path} className="inline-flex min-h-11 items-center rounded-sm hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{crumb.label}</Link>
-                : <span aria-current="page" className="font-medium text-foreground">{crumb.label}</span>}
+                ? <Link to={crumb.path} className="inline-flex min-h-11 items-center rounded-sm hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{t(crumb.label)}</Link>
+                : <span aria-current="page" className="font-medium text-foreground">{t(crumb.label)}</span>}
             </li>
           ))}
         </ol>

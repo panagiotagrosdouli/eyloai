@@ -80,7 +80,7 @@ await withEylo('shared', async ({ host, signIn }) => {
 
   await annaText.evaluate(element => element.setSelectionRange(0, 0));
   await anna.page.getByRole('button', { name: 'Cite Sleep and memory' }).click();
-  await ben.page.getByRole('region', { name: 'Citations and references' }).getByText('Smith, J. (2021). Sleep and memory.', { exact: false }).waitFor();
+  await ben.page.getByRole('region', { name: 'Παραπομπές και βιβλιογραφία' }).getByText('Smith, J. (2021). Sleep and memory.', { exact: false }).waitFor();
   if (shots) { await anna.page.evaluate(() => scrollTo(0, 0)); await anna.page.screenshot({ path: `${shots}/shared-1440.png` }); await ben.page.screenshot({ path: `${shots}/shared-390.png` }); }
   await anna.page.getByText('Saved', { exact: true }).waitFor();
   await anna.page.getByText('History', { exact: true }).click();

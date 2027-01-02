@@ -39,6 +39,7 @@ const ALLOWED_PREFIXES = [
   '/files',
   '/documents',
   '/pdf',
+  '/evidence-check',
   '/shared',
   '/life',
   '/study',

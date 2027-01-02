@@ -1,3 +1,4 @@
+import { NAVIGATION_LABELS_EL } from './navigation/labels-el.mjs';
 import { WORLD_LANGUAGE_CODES } from './world-languages.mjs';
 
 // Interface locale availability is independent of EYRA response languages.
@@ -48,7 +49,7 @@ export function getInterfaceLocale(storage = undefined) {
 
 export function translateInterface(locale, key) {
   const resolved = resolveInterfaceLocale(locale);
-  return CORE_TRANSLATIONS[resolved]?.[key] || CORE_TRANSLATIONS.en[key] || key;
+  return CORE_TRANSLATIONS[resolved]?.[key] || (resolved === 'el' && Object.hasOwn(NAVIGATION_LABELS_EL, key) ? NAVIGATION_LABELS_EL[key] : '') || CORE_TRANSLATIONS.en[key] || key;
 }
 
 export function subscribeInterfaceLocale(callback) {

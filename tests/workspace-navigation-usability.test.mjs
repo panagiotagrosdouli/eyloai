@@ -56,7 +56,7 @@ test('beginner guidance, Back and tool explanations are accessible',()=>{
   assert.match(provider,/advanceWorkspaceTrail\(trail, href\)/);
   assert.match(app,/<WorkspaceNavigationProvider>/);
   assert.match(crumbs,/useWorkspacePreviousHref\(\)/);
-  assert.match(crumbs,/aria-label="Breadcrumb"/);
+  assert.match(crumbs,/aria-label=\{t\('Breadcrumb'\)\}/);
   assert.match(home,/aria-label="Quick workspace actions"/);
   assert.match(layout,/label: 'All tools', path: '\/tools'/);
   assert.match(layout,/currentDestination\?\.label \|\| 'Research workspace'/);

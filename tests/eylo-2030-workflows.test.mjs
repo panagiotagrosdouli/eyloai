@@ -44,7 +44,7 @@ test('every displayed directory destination resolves to a registered application
 });
 
 test('breadcrumb navigation has a current-page indication and a Home return link', () => {
-  assert.match(crumbs, /aria-label="Breadcrumb"/);
+  assert.match(crumbs, /aria-label=\{t\('Breadcrumb'\)\}/);
   assert.match(crumbs, /aria-current="page"/);
   assert.match(crumbs, /to="\/home"/);
 });

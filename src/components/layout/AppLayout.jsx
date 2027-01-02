@@ -68,6 +68,7 @@ const TOOL_GROUPS = [
       { label: 'Time Tracker', path: '/time-tracker', icon: Clock3, desc: 'Track project work and Life tasks' },
       { label: 'Learn', path: '/learn', icon: GraduationCap, desc: 'Author lessons and follow saved learning paths' },
       { label: 'Quiz Generator', path: '/quiz-generator', icon: BookOpen, desc: 'Author or review quizzes and save attempts' },
+      { label: 'Does the evidence agree?', path: '/evidence-check', icon: Search, desc: 'Papers that support or contradict a claim, with the sentence' },
       { label: 'Ask your PDFs', path: '/pdf', icon: File, desc: 'Questions, key points and comparison, with checked page quotes' },
       { label: 'Write a paper', path: '/documents/new?template=paper', icon: FilePlus2, desc: 'Draft, cite from your Library and export to Word' },
       { label: 'Shared documents', path: '/shared', icon: File, desc: 'Write together, comment and keep every version' },

@@ -33,6 +33,7 @@ const Home = lazy(() => import('@/pages/Home'));
 const Library = lazy(() => import('@/pages/Library'));
 const EyloFiles = lazy(() => import('@/pages/EyloFiles'));
 const SharedDocuments = lazy(() => import('@/pages/SharedDocuments'));
+const EvidenceStance = lazy(() => import('@/pages/EvidenceStance'));
 const PdfReader = lazy(() => import('@/pages/PdfReader'));
 const DocumentEditor = lazy(() => import('@/pages/DocumentEditor'));
 const Notes = lazy(() => import('@/pages/Notes'));
@@ -172,6 +173,7 @@ const AuthenticatedApp = () => {
           <Route path="/files" element={<EyloFiles />} />
           <Route path="/shared" element={<SharedDocuments />} />
           <Route path="/shared/:id" element={<SharedDocuments />} />
+          <Route path="/evidence-check" element={<EvidenceStance />} />
           <Route path="/pdf" element={<PdfReader />} />
           <Route path="/documents/new" element={<DocumentEditor />} />
           <Route path="/documents/:id" element={<DocumentEditor />} />

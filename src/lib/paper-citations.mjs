@@ -255,8 +255,8 @@ export function compileManuscript(body, papers, styleId = 'apa') {
     const missing = [!record.authors.length && 'authors', !record.year && 'year', !record.title && 'title', !record.container && !record.publisher && 'journal or publisher'].filter(Boolean);
     const retracted = paper.is_retracted === true || paper.publication_status === 'retracted';
     return [
-      ...(retracted ? [{ key, severity: 'high', message: `"${record.title}" is marked as retracted.` }] : []),
-      ...(missing.length ? [{ key, severity: 'medium', message: `"${record.title || key}" has no ${missing.join(', ')} on record.` }] : []),
+      ...(retracted ? [{ key, severity: 'high', title: record.title, message: `"${record.title}" is marked as retracted.` }] : []),
+      ...(missing.length ? [{ key, severity: 'medium', title: record.title || key, missing, message: `"${record.title || key}" has no ${missing.join(', ')} on record.` }] : []),
     ];
   });
   return { text: textOut, references, unresolved, malformed, issues, heading: style.heading, style: style.id };

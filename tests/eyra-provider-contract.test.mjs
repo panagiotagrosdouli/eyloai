@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema, waitForProviderRetry, providerRetryWindow } from '../server/eyra-provider-contract.mjs';
+import { inspectOpenAiLimit, describeProviderRefusal, outputText, outputRefusal, normalizeEyraSchema, waitForProviderRetry, providerRetryWindow } from '../server/eyra-provider-contract.mjs';
 
 test('provider retry delay stops on cancellation and rejects ambiguous or exhausted limits', async () => {
   const controller = new AbortController();
@@ -175,4 +175,13 @@ test('only a per-minute limit may wait long, and never past the function limit',
   assert.equal(providerRetryWindow(true, 0), 60);
   assert.equal(providerRetryWindow(true, 170_000), 30);
   assert.equal(providerRetryWindow(true, 290_000), 2);
+});
+
+test('a refused request is logged by code and field only, never by message', async () => {
+  const reply = body => new Response(JSON.stringify(body), { status: 400 });
+  assert.deepEqual(await describeProviderRefusal(reply({ error: { code: 'invalid_json_schema', param: 'text.format.schema', message: 'private words' } })),
+    { code: 'invalid_json_schema', param: 'text.format.schema' });
+  assert.deepEqual(await describeProviderRefusal(reply({ error: { type: 'invalid_request_error', code: null, param: 'My private question?' } })),
+    { code: 'invalid_request_error', param: null });
+  assert.deepEqual(await describeProviderRefusal(new Response('<html>', { status: 400 })), { code: null, param: null });
 });

@@ -1,7 +1,7 @@
 // Small, pure navigation model. Never display record IDs in breadcrumbs.
 const SECTIONS = Object.freeze({
  '/projects':['Projects','/home'], '/library':['Library','/projects'],
- '/files':['Files','/projects'], '/pdf':['Ask your PDFs','/library'], '/shared':['Shared documents','/projects'], '/notes':['Notes','/projects'],
+ '/files':['Files','/projects'], '/pdf':['Ask your PDFs','/library'], '/evidence-check':['Does the evidence agree?','/library'], '/shared':['Shared documents','/projects'], '/notes':['Notes','/projects'],
  '/life':['Tasks','/projects'], '/calendar':['Calendar','/projects'],
  '/ideas':['Ideas','/projects'], '/activity':['Activity history','/projects'],
  '/time-tracker':['Time tracker','/projects'], '/study-planner':['Study planner','/learn'],

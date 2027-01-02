@@ -48,6 +48,18 @@ export async function inspectOpenAiLimit(response, { rateLimitOnly = false } = {
   };
 }
 
+/**
+ * Why a provider refused a request, as two short identifiers that are safe to
+ * log (for example invalid_json_schema and text.format.schema). The provider's
+ * message is never returned because it can repeat what the person wrote.
+ */
+export async function describeProviderRefusal(response) {
+  let error = null;
+  try { error = (await response.json())?.error; } catch { /* Not JSON: nothing safe to log. */ }
+  const identifier = value => typeof value === 'string' && /^[a-z][a-z0-9_.[\]]{0,79}$/.test(value) ? value : null;
+  return { code: identifier(error?.code) || identifier(error?.type), param: identifier(error?.param) };
+}
+
 // Provider payloads are untrusted, including nested output/content shapes.
 function responseContent(response) {
   return (Array.isArray(response?.output) ? response.output : [])

@@ -21,6 +21,7 @@
     "test:e2e:pdf": "node tests/e2e-pdf-reader.mjs",
     "test:e2e:import": "node tests/e2e-reference-import.mjs",
     "test:e2e:shared": "node tests/e2e-shared-documents.mjs",
+    "test:e2e:stance": "node tests/e2e-evidence-stance.mjs",
     "test:e2e:library": "node tests/e2e-library-context.mjs",
     "test:e2e:eyra-stream": "node tests/e2e-eyra-terminal-stream.mjs",
     "test:e2e:peer-room": "node tests/e2e-peer-room.mjs",
