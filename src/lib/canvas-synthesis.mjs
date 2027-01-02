@@ -25,6 +25,10 @@ export function canvasPaperId(paper) {
 const KEPT = ['title', 'authors', 'year', 'doi', 'url', 'journal', 'venue', 'type', 'source', 'source_index', 'cited_by_count', 'open_access', 'is_retracted', 'publication_status', 'citation_metadata'];
 export function canvasPaper(paper) {
   const kept = Object.fromEntries(KEPT.filter(key => paper?.[key] !== undefined && paper[key] !== null && paper[key] !== '').map(key => [key, paper[key]]));
+  // The first authors and the last one: enough to show who leads the work.
+  const authors = Array.isArray(paper?.authorships) ? paper.authorships : [];
+  if (authors.length) kept.authorships = (authors.length > 7 ? [...authors.slice(0, 6), authors.at(-1)] : authors)
+    .map(author => ({ author_id: text(author?.author_id, 80), author_name: text(author?.author_name, 120), institutions: (author?.institutions || []).slice(0, 1).map(item => ({ id: text(item?.id, 80), name: text(item?.name, 160) })) }));
   return { ...kept, title: text(paper?.title, 600), summary: text(paper?.summary, 2600), id: canvasPaperId(paper), source_id: String(paper?.source_id || paper?.id || '') };
 }
 export function canvasPapers(papers) {

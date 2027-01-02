@@ -101,13 +101,18 @@
 .canvas-answer > p:first-child { font-weight: 600; }
 .canvas-signin { display: grid; gap: .8rem; justify-items: start; padding: .5rem 0; max-width: 44ch; }
 
-.canvas-views { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--c-line); margin-bottom: 1rem; }
+.canvas-views { display: flex; flex-wrap: wrap; gap: 0 1.5rem; border-bottom: 1px solid var(--c-line); margin-bottom: 1rem; }
 .canvas-views button { min-height: 44px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--c-soft); font-weight: 600; cursor: pointer; }
 .canvas-views button[aria-pressed=true] { border-color: var(--c-blue); color: var(--c-ink); }
 .canvas-source > h3 { font-family: var(--font-heading); font-size: 1.45rem; font-weight: 400; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .canvas-source h4 { margin-top: 1.25rem; font-family: inherit; font-size: .9rem; font-weight: 650; }
 .canvas-abstract { margin-top: .35rem !important; max-width: 72ch; font-size: 1.05rem; line-height: 1.75; }
 .canvas-source mark { background: #ffe28a; color: #1b2733; padding: .1em .15em; border-radius: 2px; }
+.canvas-people > li { padding: 1rem 0; border-bottom: 1px solid var(--c-line); }
+.canvas-people h3 { font-family: inherit; font-size: 1.05rem; font-weight: 650; letter-spacing: 0; }
+.canvas-people li li button { min-height: 32px; padding: .2rem 0; border: 0; background: none; text-align: left; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--c-line); text-underline-offset: 4px; cursor: pointer; }
+.canvas-people li li button:hover { text-decoration-color: var(--c-blue); }
+.canvas-people a { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-blue); font-weight: 600; }
 .canvas-toggle { display: inline-flex; border: 1px solid var(--c-line); border-radius: 8px; overflow: hidden; }
 .canvas-toggle button { min-height: 44px; padding: 0 .9rem; border: 0; background: none; font-weight: 600; cursor: pointer; }
 .canvas-toggle button[aria-pressed=true] { background: hsl(var(--primary) / .12); color: var(--c-blue); }

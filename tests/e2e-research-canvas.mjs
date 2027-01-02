@@ -13,7 +13,8 @@ const AGAINST = 'We found no association between sleep duration and memory recal
 const record = (n, title, abstractText, extra = {}) => ({ id: `PMC${n}`, source: 'MED', pmid: String(n), doi: `10.1000/sleep.${n}`, title, authorString: n === 1 ? 'Smith A, Jones B.' : 'Lee C.', pubYear: String(n > 2 ? 2005 + n : 2020 + n), journalTitle: 'Sleep', citedByCount: n, isOpenAccess: 'N', abstractText, ...extra });
 const results = [record(1, 'Sleep and memory in healthy adults', `We followed 120 adults for a year. ${SLEEP}`, { isOpenAccess: 'Y' }), record(2, 'Sleep duration and memory recall: a trial', `In a trial of 90 adults we measured sleep. ${AGAINST}`), record(3, 'Sleep and memory in adults: study record', '')]
   .concat(Array.from({ length: 10 }, (_, index) => record(index + 4, `Sleep and memory in adults, cohort ${index + 4}`, `This cohort examined sleep and memory in adults over ${index + 2} years of follow-up in several clinics.`)));
-const discovery = params => params.get('provider') === 'europe_pmc' ? { resultList: { result: params.get('dois') ? [] : results }, hitCount: results.length } : {};
+const openAlex = { results: [{ id: 'https://openalex.org/W77', doi: 'https://doi.org/10.1000/sleep.1', title: 'Sleep and memory in healthy adults', publication_year: 2021, type: 'article', open_access: { is_oa: true }, authorships: [{ author: { id: 'https://openalex.org/A7', display_name: 'Ada Smith' }, institutions: [{ id: 'https://openalex.org/I7', display_name: 'Athens University' }] }, { author: { id: 'https://openalex.org/A8', display_name: 'Ben Jones' }, institutions: [] }] }], meta: { count: 1 } };
+const discovery = params => /openalex/.test(params.get('provider')) ? openAlex : params.get('provider') === 'europe_pmc' ? { resultList: { result: params.get('dois') ? [] : results }, hitCount: results.length } : {};
 const source = (prompt, title) => new RegExp(`\\[(S\\d+)\\] "${title}`).exec(prompt)?.[1];
 
 await withEylo('canvas', async ({ host, signIn }) => {
@@ -101,6 +102,10 @@ await withEylo('canvas', async ({ host, signIn }) => {
     const tab = name => page.locator('.canvas-views').getByRole('button', { name, exact: true });
     await tab(say('Compare', 'Σύγκριση')).click();
     await page.locator('.evidence-table').waitFor();
+    await tab(say('Researchers', 'Ερευνητές')).click();
+    await page.locator('.canvas-people').getByText('Ada Smith').waitFor();
+    await page.locator('.canvas-people').getByText('Athens University').waitFor();
+    await shot(page, `people-${width}`);
     await tab(say('Draft', 'Προσχέδιο')).click();
     await page.getByRole('button', { name: say('Write the draft', 'Γράψε το προσχέδιο') }).click();
     const text = page.locator('.canvas-draft-text');

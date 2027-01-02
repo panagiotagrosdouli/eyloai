@@ -4,6 +4,7 @@ import EvidenceTable from '@/components/discovery/EvidenceTable';
 import PdfPage from '@/components/documents/PdfPage';
 import { markQuote } from '@/lib/canvas-synthesis.mjs';
 import { CITATION_STYLES, compileManuscript } from '@/lib/paper-citations.mjs';
+import { peopleOfPapers } from '@/lib/paper-people.mjs';
 import { fill } from '@/lib/pdf-copy.mjs';
 
 function Source({ copy, paper, pdf, focus, onPage, onAddPdf, onRemovePdf, busy }) {
@@ -42,16 +43,29 @@ function DraftText({ draft, papers, style, copy, onShow }) {
   </div>;
 }
 
+/** Who wrote the papers on this canvas; people with more of them come first. */
+function People({ papers, copy, onShow }) {
+  const people = useMemo(() => peopleOfPapers(papers, 20), [papers]);
+  if (!people.length) return <p className="canvas-empty">{papers.length ? copy.noPeople : copy.peopleFirst}</p>;
+  return <><p className="canvas-hint">{copy.peopleNote}</p><ul className="canvas-people">{people.map(person => <li key={person.id}>
+    <h3 translate="no">{person.name}</h3>
+    {person.institution && <p translate="no" className="canvas-hint">{person.institution}</p>}
+    <ul>{person.papers.map(item => { const paper = papers.find(entry => entry.title === item.title); return paper && <li key={paper.id}><button type="button" translate="no" onClick={() => onShow({ paperId: paper.id, page: 0, quote: '' })}>{paper.title}{paper.year ? ` (${paper.year})` : ''}</button></li>; })}</ul>
+    <a href={person.profile_url} target="_blank" rel="noreferrer">{copy.profile}</a>
+  </li>)}</ul></>;
+}
+
 /** The middle of the canvas: one source, all sources, or the text being written. */
 export default function CanvasDesk({ copy, view, onView, papers, chosen, pdfs, focus, query, draft, editing, previous, style, canDraft, busy, onEditing, onDraft, onWrite, onRestore, onStyle, onShow, onPage, onAddPdf, onRemovePdf }) {
   const chosenPapers = useMemo(() => papers.filter(paper => chosen.includes(paper.id)), [papers, chosen]);
   const paper = papers.find(item => item.id === focus?.paperId);
   return <section id="canvas-desk" className="canvas-desk" aria-label={copy.views}>
     <div className="canvas-views" role="group" aria-label={copy.views}>
-      {['source', 'compare', 'draft'].map(name => <button key={name} type="button" aria-pressed={view === name} onClick={() => onView(name)}>{copy[name]}</button>)}
+      {['source', 'compare', 'people', 'draft'].map(name => <button key={name} type="button" aria-pressed={view === name} onClick={() => onView(name)}>{copy[name]}</button>)}
     </div>
     {view === 'source' && <Source copy={copy} paper={paper} pdf={pdfs[paper?.id]} focus={focus || { page: 0, quote: '' }} busy={busy} onPage={onPage} onAddPdf={file => onAddPdf(file, paper)} onRemovePdf={() => onRemovePdf(paper.id)} />}
     {view === 'compare' && (chosenPapers.length ? <EvidenceTable papers={chosenPapers} query={query} /> : <p className="canvas-empty">{copy.compareEmpty}</p>)}
+    {view === 'people' && <People papers={papers} copy={copy} onShow={onShow} />}
     {view === 'draft' && (draft ? <>
       <div className="canvas-actions canvas-draft-tools">
         <div className="canvas-toggle" role="group" aria-label={copy.draft}><button type="button" aria-pressed={!editing} onClick={() => onEditing(false)}>{copy.readView}</button><button type="button" aria-pressed={editing} onClick={() => onEditing(true)}>{copy.editView}</button></div>
