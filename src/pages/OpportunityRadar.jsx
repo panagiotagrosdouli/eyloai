@@ -17,6 +17,7 @@ import { Sparkles, Bookmark, AlertCircle, Clock,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import WatchlistManager from '@/components/monitoring/WatchlistManager';
 
 const TYPE_CONFIG = {
@@ -604,7 +605,7 @@ Rules:
               ) : (
                 <>
                   <div className="prose prose-xs prose-invert max-w-none text-xs leading-relaxed max-h-96 overflow-y-auto">
-                    <ReactMarkdown>{boardReport}</ReactMarkdown>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{boardReport}</ReactMarkdown>
                   </div>
                   <button onClick={generateBoardReport} disabled={loadingReport || loading || !allowAi}
                     className="mt-3 w-full py-2 rounded-lg border border-primary/30 text-primary text-xs font-medium hover:bg-primary/5 transition-colors flex items-center justify-center gap-1.5">

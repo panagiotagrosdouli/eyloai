@@ -22,6 +22,7 @@ import ReproducibilityReview from '@/components/projects/ReproducibilityReview';
 import { motion } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import moment from 'moment';
 import StartupBuilder from '@/components/projects/StartupBuilder';
 import EyraProjectTwin from '@/components/eyra/EyraProjectTwin';
@@ -1149,7 +1150,7 @@ Rules:
             {project.eyra_analysis ? (
               <div className="p-5 rounded-2xl border border-primary/20 bg-primary/5">
                 <div className="prose prose-sm max-w-none text-sm prose-headings:text-foreground prose-headings:font-semibold prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground">
-                  <ReactMarkdown components={{ img: () => null, a: ({children}) => <span>{children}</span> }}>{project.eyra_analysis}</ReactMarkdown>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ img: () => null, a: ({children}) => <span>{children}</span> }}>{project.eyra_analysis}</ReactMarkdown>
                 </div>
               </div>
             ) : (

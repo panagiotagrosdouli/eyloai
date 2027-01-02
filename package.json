@@ -124,6 +124,7 @@
     "react-resizable-panels": "^4.27.3",
     "react-router-dom": "7.18.8",
     "recharts": "^3.11.3",
+    "remark-gfm": "^4.0.1",
     "sonner": "^2.0.1",
     "tailwind-merge": "^3.7.3",
     "tailwindcss-animate": "^1.0.7",

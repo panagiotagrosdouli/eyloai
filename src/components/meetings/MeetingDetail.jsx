@@ -6,6 +6,7 @@ import { ArrowLeft, Video, Sparkles, Edit2, Trash2, Users, Calendar, Clock, File
 import { useToast } from '@/components/ui/use-toast';
 import MeetingForm from './MeetingForm';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import moment from 'moment';
 import { createMeetingCalendarDraft } from '@/lib/meeting-invitation';
 import { normalizeMeetingLink } from '@/lib/meeting-links.mjs';
@@ -418,7 +419,7 @@ Be concise and actionable.`,
 
           {meeting.eyra_prep && !loadingPrep && (
             <div className="p-5 rounded-xl border border-primary/20 bg-primary/5 text-sm prose prose-sm prose-invert max-w-none">
-              <ReactMarkdown>{meeting.eyra_prep}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{meeting.eyra_prep}</ReactMarkdown>
             </div>
           )}
 
@@ -478,7 +479,7 @@ Be concise and actionable.`,
               <p className="text-[10px] font-semibold uppercase tracking-wider text-primary mb-3 flex items-center gap-1.5">
                 <Sparkles size={10} /> EYRA Debrief
               </p>
-              <ReactMarkdown>{meeting.summary}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{meeting.summary}</ReactMarkdown>
             </div>
           )}
         </div>

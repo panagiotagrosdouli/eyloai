@@ -109,7 +109,7 @@ export function buildEyraCommandPrompt({
   const fullPrompt = [
     trustedInstructions(baseSystem, 4_000),
     'ANALYSIS MODE:\n' + trustedInstructions(modePrompt, 1_000),
-    'USER PREFERENCES:\n- Respond in ' + clipped(language, 90) + '.\n- ' + clipped(style, 300),
+    'USER PREFERENCES:\n- Write the whole answer, including headings and tables, in the language of the latest user request, or in the language that request asks for. Use ' + clipped(language, 90) + ' only when that request does not show a language.\n- ' + clipped(style, 300),
     'SAVED WORKSPACE CONTEXT (user-provided; not independently verified):\n'
       + (personalized ? clipped(workspaceContext, 3_500) || 'Workspace context is unavailable.'
         : 'Personalization is disabled. Do not use workspace activity.'),

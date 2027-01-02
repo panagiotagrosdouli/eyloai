@@ -1,3 +1,4 @@
+import { fundingDeadlineLabel } from '@/lib/funding-deadline.mjs';
 import { CampusPhoto, PaperInstitution, ResearcherPhoto } from '@/components/discovery/ResearchPhotos';
 import { discoveryHistoryFields, matchesDiscoveryHistory } from '@/lib/discovery-history.mjs';
 import { EyraOrb } from '@/components/brand/BrandLogo';
@@ -1116,7 +1117,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
                         )}
                         <div className="flex items-center gap-3 mt-3 flex-wrap text-[10px] text-muted-foreground">
                           {f.amount && <span className="font-semibold text-primary">{f.amount}</span>}
-                          {f.deadline && <span>Deadline: {f.deadline}</span>}
+                          {f.deadline && <span>Deadline: {fundingDeadlineLabel(f.deadline)}</span>}
                           {f.agency && <span>{f.agency}</span>}
                           {f.url && (
                             <SourceRecordDetails record={f} label="View funding details" />

@@ -8,6 +8,7 @@ import { searchFundingOpportunities } from '@/lib/funding-api';
 import { safeResearchSourceUrl } from '@/lib/research-source-url.mjs';
 import { Rocket, Loader2, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { buildResearchToProductContext, buildStartupHypothesisPrompt, assertProductProjectSnapshot, createProductPlanArtifact, validateProductPlanText, normalizeProductPublicQuery, verifyProductPlanReceipt, buildProductPlanSlides, buildProductPlanRecoveryText } from '@/lib/research-to-product-context.mjs';
 
 export default function StartupBuilder({ project, editable, onSaved }) {
@@ -170,7 +171,7 @@ function StartupWorkspace({ project, editable, owner, onSaved }) {
 
       {plan && expanded && (
         <div className="mt-3 prose prose-sm max-w-none text-sm prose-headings:text-foreground prose-headings:font-semibold prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground prose-headings:text-sm">
-          <ReactMarkdown components={{img:()=>null,a:({children})=><span>{children}</span>}}>{plan}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={{img:()=>null,a:({children})=><span>{children}</span>}}>{plan}</ReactMarkdown>
         </div>
       )}
 
