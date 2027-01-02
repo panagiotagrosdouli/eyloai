@@ -24,9 +24,15 @@ async function authenticate(authorization) {
   return authResponse.ok;
 }
 
+// Grants.gov writes the word "none" when a notice states no amount.
+const statedAmount = value => {
+  const amount = plainText(value || '');
+  return /\d/.test(amount) ? amount : '';
+};
+
 function moneyRange(record = {}) {
-  const floor = plainText(record.awardFloorFormatted || record.awardFloor || '');
-  const ceiling = plainText(record.awardCeilingFormatted || record.awardCeiling || '');
+  const floor = statedAmount(record.awardFloorFormatted) || statedAmount(record.awardFloor);
+  const ceiling = statedAmount(record.awardCeilingFormatted) || statedAmount(record.awardCeiling);
   if (floor && ceiling && floor !== ceiling) return `$${floor} – $${ceiling}`;
   if (ceiling) return `Up to $${ceiling}`;
   if (floor) return `From $${floor}`;
