@@ -16,9 +16,9 @@ test('EYLO uses one blue/navy brand palette for all application surfaces', () =>
 
 test('Default blue preference keeps theme-aware colors without inline overrides', () => {
   const prefs = read('src/lib/preferences.js');
-  assert.match(prefs, /prefs\.accent === 'blue'/);
-  assert.match(prefs, /root\.style\.removeProperty\('--primary'\)/);
-  assert.match(prefs, /root\.style\.removeProperty\('--ring'\)/);
+  assert.match(prefs, /prefs\.accent !== 'blue'/);
+  assert.match(prefs, /delete root\.dataset\.accent/);
+  assert.doesNotMatch(prefs, /style\.setProperty\('--primary'/);
 });
 
 test('Corporate landing and public discovery share EYLO blue/navy while signed-in theme tokens remain intact', () => {
@@ -29,9 +29,9 @@ test('Corporate landing and public discovery share EYLO blue/navy while signed-i
   assert.match(companyPalette, /--company-ink: #172a40/);
   assert.match(companyPalette, /:root\.dark \.eylo-company/);
   assert.match(landing, /var\(--company-surface\)/);
-  assert.match(landing, /#24AAF3/);
+  assert.match(read('src/pages/landing-stage.css'), /#24aaf3/);
   assert.match(landing, /brand\/eylo-light\.svg/);
-  assert.match(landing, /Find papers\. Connect ideas\. Move research forward\./);
+  assert.match(landing, /From question to paper\./);
   assert.match(discovery, /var\(--company-ink\)/);
   assert.match(discovery, /eylo-public-discovery/);
   assert.match(discovery, /BrandLogo/);

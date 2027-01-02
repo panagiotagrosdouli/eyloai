@@ -10,7 +10,6 @@ export default function StartWithEmail({ copy, signedIn }) {
       <div>
         <div className="stage-start-copy">
           <h2 id="start-heading">{copy("Make room for your next idea.")}</h2>
-          <p>{copy("Your papers, projects and conversations with EYRA are saved in your own private workspace. Searching for papers needs no account.")}</p>
         </div>
         {signedIn ? (
           <div className="stage-start-card">

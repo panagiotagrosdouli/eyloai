@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff } from 'lucide-react';
+import { getPreferenceLocale } from '@/lib/preferences';
 
-// Uses browser speech recognition only. No audio is uploaded by EYLO.
+// Uses the browser's speech recognition, in the language chosen in Settings.
+// Some browsers send the audio to their own service; EYLO never receives it.
 export default function VoiceSearchButton({ onTranscript, disabled = false, language = '' }) {
   const recognitionRef = useRef(null);
   const [listening, setListening] = useState(false);
@@ -27,7 +29,7 @@ export default function VoiceSearchButton({ onTranscript, disabled = false, lang
     }
     const recognition = new SpeechRecognition();
     recognitionRef.current = recognition;
-    recognition.lang = language || navigator.language || 'en-US';
+    recognition.lang = language || getPreferenceLocale();
     recognition.interimResults = false;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;

@@ -5,6 +5,7 @@ import '@/index.css'
 import '@/styles/premium-global.css'
 import '@/styles/eylo-eyra-design-polish.css'
 import '@/styles/eylo-global-design.css'
+import '@/styles/personal-preferences.css'
 import { initPreferences } from '@/lib/preferences'
 import { startInterfaceLanguage } from '@/lib/interface-language.js'
 

@@ -31,7 +31,7 @@ export default function NotificationsBell() {
   const unread = activeItems.filter(item => !item.read).length;
 
   return (
-    <div className="relative" ref={rootRef}>
+    <div className="relative" ref={rootRef} data-nonessential>
       <button
         type="button"
         onClick={() => setOpen(value => !value)}
