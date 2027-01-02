@@ -56,7 +56,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
   const closeReasonRef = useRef('dismiss');
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const universalSearch = useUniversalSearch();
+  const universalSearch = useUniversalSearch('', open);
 
   useEffect(() => { if (open) setQuery(''); }, [open]);
 

@@ -936,7 +936,7 @@ try {
     await route.fulfill({ status: route.request().method() === 'OPTIONS' ? 204 : 200, headers, body: route.request().method() === 'OPTIONS' ? '' : '[]' });
   });
   await dataLab.goto(`${baseUrl}/workspace/search`);
-  await dataLab.getByRole('heading', { name: 'Search your workspace' }).waitFor();
+  await dataLab.getByRole('heading', { name: 'Search all of EYLO' }).waitFor();
   await dataLab.getByRole('searchbox', { name: 'Search your records' }).fill('climate');
   await dataLab.getByRole('alert').getByText('Partial results:', { exact: false }).waitFor();
   await dataLab.getByRole('link', { name: 'Climate note' }).waitFor();
@@ -944,9 +944,8 @@ try {
   const fileSearchResult = dataLab.getByRole('link', { name: 'Climate protocol.md' });
   await fileSearchResult.waitFor();
   assert.equal(await fileSearchResult.getAttribute('href'), '/files?focus=file-1');
-  assert.equal(await dataLab.getByText('Page 1 of 2').isVisible(), true);
   assert.ok(searchRpcCalls >= 8, 'one bounded server search call is made per workspace source');
-  await dataLab.getByRole('region', { name: 'Projects search results' }).getByRole('button', { name: 'Next' }).click();
+  await dataLab.getByRole('region', { name: 'Projects search results' }).getByRole('button', { name: 'Show more' }).click();
   await dataLab.getByRole('link', { name: 'Climate project 2' }).waitFor();
   await dataLab.getByRole('link', { name: 'Climate note' }).click();
   assert.equal(new URL(dataLab.url()).pathname, '/notes');
@@ -1019,6 +1018,9 @@ try {
     // an EYLO Files request; other unexpected write operations still fail.
     // The document editor reads saved papers so they can be cited.
     if (['watchlists', 'monitoring_discoveries', 'notifications', 'saved_papers'].includes(table) && request.method() === 'GET') return sendAuthJson(route, []);
+    if (['search_workspace_records', 'search_learning_records'].includes(table)) return sendAuthJson(route, { total: 0, page: 1, page_size: 20, items: [] });
+    // Searching all of EYLO reads the recent records of every other kind.
+    if (request.method() === 'GET') return sendAuthJson(route, []);
     throw new Error(`Unexpected EYLO Files database request ${request.method()} ${url.pathname}`);
   });
   await filesPage.route('https://eylo-auth-test.supabase.co/rest/v1/rpc/search_private_files', async route => {
@@ -1091,8 +1093,7 @@ try {
   assert.equal(storedObjects.size, 2, 'the earlier object remains available after a replacement upload');
   const savedFileId = fileRows[0].id;
   await filesPage.goto(`${baseUrl}/workspace/search`);
-  await filesPage.getByRole('heading', { name: 'Search your workspace' }).waitFor();
-  await filesPage.getByLabel('Filter by source').selectOption('EyloFile');
+  await filesPage.getByRole('heading', { name: 'Search all of EYLO' }).waitFor();
   await filesPage.getByRole('searchbox', { name: 'Search your records' }).fill('protocol');
   await filesPage.getByRole('link', { name: 'protocol.txt' }).click();
   assert.equal(new URL(filesPage.url()).pathname, '/files');

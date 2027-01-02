@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeSearchPage, paginateSearchResults, searchSourcePage, searchWorkspaceRecords, hasSearchResultPages } from '../src/lib/universal-search-domain.mjs';
+import { mergeServerResults, resultHref, searchUniversalRecords, UNIVERSAL_SEARCH_TYPES, UNIVERSAL_SEARCH_SOURCES,  normalizeSearchPage, paginateSearchResults, searchSourcePage, searchWorkspaceRecords, hasSearchResultPages } from '../src/lib/universal-search-domain.mjs';
 import { readFileSync } from 'node:fs';
 
 const privateFileSearchMigration = readFileSync(new URL('../supabase/migrations/20261112200000_private_file_search.sql', import.meta.url), 'utf8');
@@ -164,9 +164,24 @@ test('stale zero-count pages retain their recovery controls', () => {
   assert.equal(hasSearchResultPages({}, sources), false);
   const populated = normalizeSearchPage({ total: 1, page: 1, page_size: 20, items: [{ id: 'p1', title: 'Result' }] }, 'Project');
   assert.equal(hasSearchResultPages({ Project: populated }, sources), true);
-  const page = readFileSync(new URL('../src/pages/UniversalSearch.jsx', import.meta.url), 'utf8');
-  assert.match(page, /hasSearchResultPages\(sourcePages, eligibleSources\)/);
-  assert.match(page, /showResultPages \? <div/);
-  assert.match(page, /Return to first page/);
-  assert.match(page, /No matches in the sources that responded/);
+});
+
+test('every server search source has a place on the page, and its records join the recent ones once', () => {
+  assert.deepEqual(UNIVERSAL_SEARCH_TYPES.map(item => item.source).filter(Boolean).sort(), [...UNIVERSAL_SEARCH_SOURCES].sort());
+  const note = UNIVERSAL_SEARCH_TYPES.find(item => item.type === 'Note');
+  const recent = searchUniversalRecords([{ record: { id: 'n1', title: 'Climate note' }, config: note }], 'climate');
+  const page = (source, items) => normalizeSearchPage({ total: items.length, page: 1, page_size: 20, items }, source);
+  const merged = mergeServerResults(recent, {
+    Note: page('Note', [{ id: 'n1', title: 'Climate note' }, { id: 'n2', title: 'Old climate note' }]),
+    EyloFile: page('EyloFile', [{ id: 'f1', title: 'climate.pdf' }]),
+  });
+  assert.deepEqual(merged.map(item => item.route), ['/notes?focus=n1', '/notes?focus=n2', '/files?focus=f1']);
+});
+
+test('a result opens the record, or its page filtered to the name', () => {
+  const href = (type, record) => resultHref({ ...record, type, route: UNIVERSAL_SEARCH_TYPES.find(item => item.type === type).route });
+  assert.equal(href('SavedPaper', { id: 'p/1', title: 'A' }), '/library?focus=p%2F1');
+  assert.equal(href('Deck', { id: 'd1' }), '/flashcards?focus=d1');
+  assert.equal(href('SavedResearcher', { id: 'r1', name: 'Ada Smith' }), '/researchers?q=Ada%20Smith');
+  assert.equal(href('Meeting', { id: 'm1' }), '/meetings');
 });

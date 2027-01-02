@@ -24,7 +24,7 @@ import { publicationTypeLabel } from '@/lib/publication-type-label';
 import GuidedSearch, { normalizeDiscoveryRequest } from '@/components/discovery/GuidedSearch';
 import BrandLogo from '@/components/brand/BrandLogo';
 import VoiceSearchButton from '@/components/discovery/VoiceSearchButton';
-import UniversalSearch from '@/pages/UniversalSearch';
+import SavedMatches from '@/components/search/SavedMatches';
 import EvidenceTable from '@/components/discovery/EvidenceTable';
 import EvidenceJourneyNav from '@/components/journey/EvidenceJourneyNav';
 import { toBibTeX, toRIS } from '@/utils/citation-export';
@@ -84,7 +84,7 @@ function PaperGroup({ title, eyebrow, description, papers, savedIds, onToggleSav
   );
 }
 
-function PublicDiscoveryContent() {
+export default function PublicDiscovery() {
   const { status: authStatus, user, initializeAuth } = useAuth();
   const scope = useMemo(() => discoveryBrowserScope(authStatus, user?.id), [authStatus, user?.id]);
   const scopeKey = scope ? `${scope.storage}:${scope.namespace}` : '';
@@ -469,6 +469,8 @@ function PublicDiscoveryContent() {
           </div>
         )}
 
+        {authStatus === 'authenticated' && initialQuery && <SavedMatches query={initialQuery} />}
+
         {initialQuery && showRefinement && (
           <section id="public-discovery-refinement" className="mx-auto max-w-5xl py-8 sm:py-14">
             <div className="mb-7 max-w-3xl">
@@ -582,12 +584,4 @@ function PublicDiscoveryContent() {
       </aside>}
     </main>
   );
-}
-
-// Keep anonymous /search as the public discovery surface. Once the session is
-// known, the same shareable URL becomes the user's unified private search.
-export default function PublicDiscovery() {
-  const { status } = useAuth();
-  if (status === 'authenticated') return <UniversalSearch />;
-  return <PublicDiscoveryContent />;
 }

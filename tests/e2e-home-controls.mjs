@@ -100,6 +100,16 @@ await withEylo('homecontrols', async ({ host, signIn }) => {
       }
       console.log(`  ${entries.length} menu and tool entries open`);
     }
+    // The command center opens from the keyboard and its entries answer the mouse.
+    await goHome();
+    await page.keyboard.press('Control+k');
+    await page.getByRole('dialog', { name: 'EYLO command center' }).getByRole('option', { name: 'Library', exact: true }).click();
+    await page.waitForURL('**/library');
+    // Search finds papers and people when signed in too, with saved matches on top.
+    await page.goto(`${host}/search?q=robotics`);
+    await page.getByRole('region', { name: 'Already in your EYLO' }).getByRole('link', { name: /Saved robotics paper/ }).waitFor();
+    await page.getByText('Robotics for people').first().waitFor();
+    assert.ok(await page.locator('#researchers').getByText('Ada Smith').count());
     // An empty calendar day starts an event on that day.
     await page.goto(`${host}/calendar`);
     await page.getByRole('button', { name: /^15, 0 events/ }).click();
