@@ -11,6 +11,8 @@ const EXCLUDED_REFS = new Set([
   'eqgukmgmmbpxjstleipe', // inactive unrelated job project
 ]);
 
+const PRODUCTION_REF = 'kbzjngpzxpniaumlupaa';
+
 export function isBillingTestEnabled(env = process.env) {
   const config = readSupabaseApiConfig(env);
   const projectRef = REF_FROM_URL.exec(config.url)?.[1];
@@ -32,4 +34,30 @@ export function isBillingTestEnabled(env = process.env) {
     && /^price_[A-Za-z0-9_-]+$/.test(env.STRIPE_FOUNDER_PRICE_ID || '')
     && env.STRIPE_PRO_PRICE_ID !== env.STRIPE_FOUNDER_PRICE_ID
   );
+}
+
+// Real payments. Credentials alone never switch this on: the owner sets
+// EYLO_BILLING_LIVE_ENABLED=1 on the production deployment, which must use the
+// production database, a live Stripe key, a signed webhook and two live prices.
+export function isBillingLiveEnabled(env = process.env) {
+  const config = readSupabaseApiConfig(env);
+  return Boolean(
+    env.EYLO_BILLING_LIVE_ENABLED === '1'
+    && env.VERCEL_ENV === 'production'
+    && env.EYLO_ENVIRONMENT !== 'staging'
+    && env.EYLO_BILLING_TEST_ENABLED !== '1'
+    && REF_FROM_URL.exec(config.url)?.[1] === PRODUCTION_REF
+    && config.hasPublicConfig
+    && config.hasServerConfig
+    && /^(?:sk|rk)_live_[A-Za-z0-9_-]+$/.test(env.STRIPE_SECRET_KEY || '')
+    && /^whsec_[A-Za-z0-9_-]+$/.test(env.STRIPE_WEBHOOK_SECRET || '')
+    && /^price_[A-Za-z0-9_-]+$/.test(env.STRIPE_PRO_PRICE_ID || '')
+    && /^price_[A-Za-z0-9_-]+$/.test(env.STRIPE_FOUNDER_PRICE_ID || '')
+    && env.STRIPE_PRO_PRICE_ID !== env.STRIPE_FOUNDER_PRICE_ID
+  );
+}
+
+/** 'live', 'test', or '' when payments are off. */
+export function billingMode(env = process.env) {
+  return isBillingLiveEnabled(env) ? 'live' : isBillingTestEnabled(env) ? 'test' : '';
 }

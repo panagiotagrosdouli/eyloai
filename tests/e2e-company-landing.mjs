@@ -188,17 +188,20 @@ try {
     ["Opportunities", "/careers"],
     ["Workspace", "/register?from=%2Fprojects"],
     ["Library", "/register?from=%2Flibrary"],
-    ["Writing", "/register?from=%2Fdocuments%2Fnew"],
+    ["Research gaps", "/register?from=%2Fresearch-gaps"],
+    ["Literature review", "/register?from=%2Fliterature-review"],
+    ["Writing", "/register?from=%2Fdocuments%2Fnew%3Ftemplate%3Dpaper"],
     ["Data & Statistics", "/register?from=%2Flabs%2Fdata"],
     ["Career", "/register?from=%2Fcv-builder"],
     ["Learning", "/register?from=%2Flearn"],
+    ["Funding", "/register?from=%2Fopportunities"],
   ];
   for (const [title, destination] of productLinks) {
-    const link = ecosystem.getByRole("link", { name: new RegExp("^" + title + " ") });
+    const link = ecosystem.getByRole("link", { name: new RegExp("^" + title + " [A-Z]") });
     await link.waitFor();
     assert.equal(await link.getAttribute("href"), "/eyloai" + destination);
   }
-  assert.equal(await ecosystem.getByRole("link").count(), 11);
+  assert.equal(await ecosystem.getByRole("link").count(), 14);
   assert.equal(await ecosystem.getByRole("searchbox").count(), 0);
   assert.equal(await ecosystem.getByRole("button", { name: /Show all .* workflows/ }).count(), 0);
   assert.equal(await ecosystem.getByText("Account required", { exact: true }).count(), 0);

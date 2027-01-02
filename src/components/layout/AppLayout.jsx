@@ -67,6 +67,7 @@ const TOOL_GROUPS = [
       { label: 'Time Tracker', path: '/time-tracker', icon: Clock3, desc: 'Track project work and Life tasks' },
       { label: 'Learn', path: '/learn', icon: GraduationCap, desc: 'Author lessons and follow saved learning paths' },
       { label: 'Quiz Generator', path: '/quiz-generator', icon: BookOpen, desc: 'Author or review quizzes and save attempts' },
+      { label: 'Write a paper', path: '/documents/new?template=paper', icon: FilePlus2, desc: 'Draft, cite from your Library and export to Word' },
       { label: 'EYLO Create', path: '/documents/new', icon: FilePlus2, desc: 'Create and version Markdown research documents' },
       { label: 'Library', path: '/library', icon: BookOpen, desc: 'Papers and people you have saved' },
       { label: 'Life', path: '/life', icon: ListTodo, desc: 'Private tasks, priorities, due dates and project links' },

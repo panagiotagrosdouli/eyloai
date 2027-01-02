@@ -27,7 +27,29 @@ const authorName = person => {
 };
 const authorList = value => Array.isArray(value)
   ? value.map(authorName).filter(Boolean)
-  : typeof value === 'string' ? plain(value).split(/\s+and\s+|\s*;\s*/i).map(plain).filter(Boolean) : [];
+  : typeof value === 'string' ? splitAuthorText(plain(value)) : [];
+// OpenAlex and Europe PMC records are saved as "Jane Smith, John Doe". Left as
+// one string, BibTeX reads that as a single person. "Smith, John" stays whole.
+function splitAuthorText(value) {
+  const listed = value.split(/\s+and\s+|\s*;\s*/i).map(plain).filter(Boolean);
+  if (listed.length !== 1) return listed;
+  const people = value.replace(/\.$/, '').split(/\s*,\s*/).filter(Boolean);
+  return people.length > 1 && people.every(person => /\s/.test(person)) ? people : listed;
+}
+// Names confirmed by Crossref keep surname and given name apart.
+const recordAuthors = paper => Array.isArray(paper.citation_metadata?.authors) && paper.citation_metadata.authors.length
+  ? paper.citation_metadata.authors.map(person => [plain(person?.family), plain(person?.given)].filter(Boolean).join(', ')).filter(Boolean)
+  : Array.isArray(paper.authorships) && paper.authorships.some(item => plain(item?.author_name))
+    ? paper.authorships.map(item => plain(item?.author_name)).filter(Boolean)
+    : authorList(paper.authors);
+// Fields confirmed by Crossref fill gaps in the saved index record.
+const withCitationMetadata = paper => {
+  const known = paper.citation_metadata;
+  if (!known || typeof known !== 'object') return paper;
+  return { ...paper, journal: known.container || paper.journal, volume: known.volume || paper.volume, issue: known.issue || paper.issue,
+    pages: known.pages || paper.pages, publisher: known.publisher || paper.publisher, type: known.type || paper.type, publication_type: known.type ? undefined : paper.publication_type,
+    year: known.year || paper.year };
+};
 const firstNonempty = (...values) => values.find(value => value !== undefined && value !== null && String(value).trim()) || '';
 const doiValue = paper => normalizeDoi(firstNonempty(paper.doi, paper.DOI));
 const INDEX_NAMES = new Set(['arxiv', 'crossref', 'europe pmc', 'openalex', 'pubmed', 'semantic scholar', 'web of science']);
@@ -136,26 +158,31 @@ const yearValue = value => {
 const validRecords = papers => Array.isArray(papers)
   ? papers.filter(paper => paper && typeof paper === 'object' && !Array.isArray(paper)) : [];
 
-export function toBibTeX(papers) {
-  return validRecords(papers).map((paper, index) => {
+/**
+ * `keyFor` lets a manuscript export use the same keys as its citations.
+ * @param {any} papers
+ * @param {{keyFor?: (paper: any) => string}} [options]
+ */
+export function toBibTeX(papers, { keyFor } = {}) {
+  return validRecords(papers).map(withCitationMetadata).map((paper, index) => {
     const kind = exportRecordKind(paper);
-    const fields = [['title', paper.title], ['author', authorList(paper.authors).join(' and ')],
+    const fields = [['title', paper.title], ['author', recordAuthors(paper).join(' and ')],
       [kind === 'article' ? 'journal' : 'booktitle', containerFor(paper, kind)], ['volume', paper.volume], ['number', firstNonempty(paper.issue, paper.number)],
       ['pages', pagesValue(paper)], ['publisher', paper.publisher], ['year', yearValue(paper.year)],
       ['doi', doiValue(paper)], ['url', publicBibliographyUrl(paper.url)]];
     const bibKind = kind === 'thesis' || kind === 'report' ? 'misc' : kind;
-    return '@' + bibKind + '{' + labelFor(paper, index) + ',\n'
+    return '@' + bibKind + '{' + (keyFor?.(paper) || labelFor(paper, index)) + ',\n'
       + fields.filter(([, value]) => value).map(([key, value]) =>
         '  ' + key + ' = {' + escapeBibTeXText(value) + '}').join(',\n') + '\n}';
   }).join('\n\n');
 }
 export function toRIS(papers) {
-  return validRecords(papers).map(paper => {
+  return validRecords(papers).map(withCitationMetadata).map(paper => {
     const kind = exportRecordKind(paper);
     const lines = ['TY  - ' + (RIS_TYPES.get(kind) || 'GEN')];
     const add = (tag, value) => { if (value) lines.push(tag + '  - ' + escapeRis(value)); };
     add('TI', paper.title);
-    for (const author of authorList(paper.authors)) add('AU', author);
+    for (const author of recordAuthors(paper)) add('AU', author);
     add('T2', containerFor(paper, kind));
     add('VL', paper.volume);
     add('IS', firstNonempty(paper.issue, paper.number));

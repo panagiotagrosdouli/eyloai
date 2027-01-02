@@ -9,6 +9,7 @@ export const DIRECT_TOOLS = [
   { slug: 'cv-builder', title: 'CV Builder', description: 'Prepare an academic CV for research roles.', href: '/cv-builder', category: 'Learning', keywords: 'βιογραφικό' },
   { slug: 'paper-summary', title: 'Understand a scientific paper', description: 'Open saved publications and request evidence-aware help from EYRA.', href: '/library', category: 'Research' },
   { slug: 'study-plan-goal', title: 'Make a study plan', description: 'Schedule courses, reading and exam preparation.', href: '/study-planner', category: 'Learning' },
+  { slug: 'write-paper', title: 'Write a paper', description: 'Draft with citations from your Library and export to Word with a reference list.', href: '/documents/new?template=paper', category: 'Research', keywords: 'references bibliography manuscript άρθρο παραπομπές βιβλιογραφία εργασία' },
   { slug: 'document-editor', title: 'Create document', description: 'Write and save a research document.', href: '/documents/new', category: 'Workspace' },
   { slug: 'workspace-search', title: 'Search my workspace', description: 'Find saved notes, projects and research.', href: '/workspace/search', category: 'Workspace' },
   { slug: 'time-tracker', title: 'Time tracker', description: 'Track time spent on project work.', href: '/time-tracker', category: 'Workspace' },

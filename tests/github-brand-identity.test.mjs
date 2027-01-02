@@ -27,8 +27,10 @@ test('shared runtime EYRA branding uses the selected white lockup and separate s
   const component = read('src/components/brand/BrandLogo.jsx');
   assert.match(component, /eyra: .*brand\/eyra-identity-light\.webp/);
   assert.match(component, /const EYRA_ORB = .*brand\/eyra-runtime-orb\.webp/);
-  assert.match(component, /backgroundImage: `url\(\$\{EYRA_ORB\}\)`/);
-  assert.match(component, /bg-white bg-contain bg-center bg-no-repeat/);
+  // A CSS background was cropped to its corner wherever a page theme set the
+  // `background` shorthand on .bg-white (sign-in and registration).
+  assert.match(component, /<img src=\{EYRA_ORB\}[^>]*object-contain/);
+  assert.doesNotMatch(component, /backgroundImage/);
   assert.match(component, /object-contain/);
   assert.doesNotMatch(component, /eyra\.png|object-cover|bg-\[position:13%_50%\]/);
   assert.match(component, /aria-label=\{decorative \? undefined : 'EYRA'\}/);

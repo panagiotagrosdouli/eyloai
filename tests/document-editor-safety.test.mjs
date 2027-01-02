@@ -32,7 +32,7 @@ test('editor opens exact supported versions and rejects oversized or invalid con
 
 test('document editor operations are bound to owner and serialize save versus version restore', () => {
   const page = readFileSync(new URL('../src/pages/DocumentEditor.jsx', import.meta.url), 'utf8');
-  assert.match(page, /key=\{JSON\.stringify\(\[user.id, id \|\| 'new'\]\)\}/);
+  assert.match(page, /key=\{JSON\.stringify\(\[user.id, id \|\| 'new', paper\]\)\}/);
   assert.match(page, /files\.get\(id, ownerId\)/);
   assert.match(page, /files\.addVersion\(id, payload, ownerId\)/);
   assert.match(page, /expectedOwnerId: ownerId/);

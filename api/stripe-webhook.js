@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
-import { isBillingTestEnabled } from '../server/billing-activation.mjs';
+import { billingMode } from '../server/billing-activation.mjs';
 const MAX_WEBHOOK_BODY_BYTES = 1024 * 1024; // Reject unusually large webhook requests before parsing.
 const USER_ID_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -154,9 +154,9 @@ function subscriptionEntitlement(subscription) {
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed.' });
 
-  // Stripe mutations are staging-only until live billing is separately approved.
-  if (!isBillingTestEnabled()) {
-    return response.status(503).json({ error: 'Stripe test webhooks are not enabled for this environment.' });
+  const mode = billingMode();
+  if (!mode) {
+    return response.status(503).json({ error: 'Stripe webhooks are not enabled for this environment.' });
   }
 
   try {
@@ -174,7 +174,8 @@ export default async function handler(request, response) {
     if (!event || typeof event !== 'object' || Array.isArray(event)
       || typeof event.id !== 'string' || !event.id
       || typeof event.type !== 'string' || !event.type
-      || event.livemode !== false) {
+      // A test event must never change a paying account, nor a live one a test account.
+      || event.livemode !== (mode === 'live')) {
       return response.status(400).json({ error: 'Invalid Stripe event.' });
     }
 

@@ -49,14 +49,18 @@ export default function BrandLogo({
   );
 }
 
+// An <img>, not a CSS background: page themes restyle `.bg-white` with the
+// `background` shorthand, which reset the size and position and left only a
+// corner of the sphere visible.
 export function EyraOrb({ className = '', decorative = true }) {
   return (
     <span
       role={decorative ? undefined : 'img'}
       aria-label={decorative ? undefined : 'EYRA'}
       aria-hidden={decorative ? 'true' : undefined}
-      style={{ backgroundImage: `url(${EYRA_ORB})` }}
-      className={`block shrink-0 rounded-xl border border-slate-200 bg-white bg-contain bg-center bg-no-repeat dark:border-slate-600 ${className}`}
-    />
+      className={`relative block shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-600 ${className}`}
+    >
+      <img src={EYRA_ORB} alt="" width="128" height="128" decoding="async" className="absolute inset-0 h-full w-full object-contain" />
+    </span>
   );
 }

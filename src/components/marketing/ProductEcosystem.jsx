@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, BarChart3, FileText, BookOpen, BriefcaseBusiness, FolderKanban, GraduationCap, Search, UsersRound } from "lucide-react";
+import { ArrowRight, BarChart3, FileText, BookOpen, BriefcaseBusiness, FolderKanban, GraduationCap, Landmark, Lightbulb, ListChecks, Search, UsersRound } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { publicWorkspaceHref } from "@/lib/public-workspace-journey.mjs";
 
@@ -8,11 +8,14 @@ const entries = [
   { title: "Researchers", description: "Find experts and collaborators.", path: "/academics", Icon: UsersRound, public: true },
   { title: "Opportunities", description: "Explore research careers and PhD positions.", path: "/careers", Icon: BriefcaseBusiness, public: true },
   { title: "Workspace", description: "Manage projects, documents and tasks.", path: "/projects", Icon: FolderKanban },
-  { title: "Library", description: "Organize your saved research.", path: "/library", Icon: BookOpen },
-  { title: "Writing", description: "Draft and organize academic documents.", path: "/documents/new", Icon: FileText },
+  { title: "Library", description: "Organize saved papers and follow their citations.", path: "/library", Icon: BookOpen },
+  { title: "Research gaps", description: "Compare your papers and find what is still open.", path: "/research-gaps", Icon: Lightbulb },
+  { title: "Literature review", description: "Plan, screen and document a review.", path: "/literature-review", Icon: ListChecks },
+  { title: "Writing", description: "Write your paper with references and export to Word.", path: "/documents/new?template=paper", Icon: FileText },
   { title: "Data & Statistics", description: "Enter data, analyze results and explore statistical methods.", path: "/labs/data", Icon: BarChart3 },
   { title: "Career", description: "Build and review your CV with EYRA.", path: "/cv-builder", Icon: BriefcaseBusiness },
   { title: "Learning", description: "Plan study sessions and practice.", path: "/learn", Icon: GraduationCap },
+  { title: "Funding", description: "Search open calls and prepare an application.", path: "/opportunities", Icon: Landmark },
 ];
 
 export default function ProductEcosystem({ copy = text => text }) {

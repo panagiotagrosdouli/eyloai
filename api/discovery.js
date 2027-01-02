@@ -29,6 +29,24 @@ function abstractDois(value) {
   const dois = [...new Set(value.split(',').map(item => normalizeDoi(item.trim())))];
   return dois.length <= MAX_ABSTRACT_DOIS && dois.every(doi => doi && !/["\\\s]/.test(doi)) ? dois : null;
 }
+// Citation links of one work: the papers it cites, the papers citing it, or related ones.
+const WORK_LINKS = { self: '', references: 'cited_by', cited_by: 'cites', related: 'related_to' };
+function connectedWorksRequest(work, link) {
+  if (typeof work !== 'string' || typeof link !== 'string' || !Object.hasOwn(WORK_LINKS, link)) return null;
+  if (link === 'self') {
+    const doi = normalizeDoi(work);
+    // A comma or pipe would add another filter clause to the provider request.
+    return doi && !/[,|\s"\\]/.test(doi) ? { link, filter: `doi:${doi}` } : null;
+  }
+  return /^W\d{1,12}$/.test(work) ? { link, filter: `${WORK_LINKS[link]}:${work}` } : null;
+}
+
+function connectedWorksUrl({ filter }, limit, page) {
+  const params = new URLSearchParams({ filter, per_page: String(limit), page: String(page), sort: 'cited_by_count:desc' });
+  authorizeOpenAlex(params);
+  return `https://api.openalex.org/works?${params}`;
+}
+
 // arXiv may take close to ten seconds to answer from the production region.
 // One budget including quota, coordination, upstream body and cache work.
 // Leave headroom for the 15s public probe and 20s function limit.
@@ -255,7 +273,10 @@ export default async function handler(request, response) {
   }
   const dois = abstractDois(request.query?.dois);
   if (!dois || (dois.length && provider !== 'europe_pmc')) return response.status(400).json({ error: `Provide 1 to ${MAX_ABSTRACT_DOIS} valid DOIs.` });
-  if (!exactDoi && !dois.length && (!query || query.length > MAX_QUERY_LENGTH)) {
+  const wantsLinks = request.query?.work !== undefined || request.query?.link !== undefined;
+  const connected = wantsLinks && provider === 'openalex_works' ? connectedWorksRequest(request.query?.work, request.query?.link) : null;
+  if (wantsLinks && !connected) return response.status(400).json({ error: 'Provide a valid work and citation link.' });
+  if (!exactDoi && !dois.length && !connected && (!query || query.length > MAX_QUERY_LENGTH)) {
     return response.status(400).json({ error: 'Provide a valid research query.' });
   }
 
@@ -263,12 +284,12 @@ export default async function handler(request, response) {
   if (typeof cursor !== 'string' || cursor.length > 2048 || /[\x00-\x1f\x7f]/.test(cursor) || (cursor && provider !== 'europe_pmc')) return response.status(400).json({ error: 'Invalid provider cursor.' });
   const since = request.query?.since ?? '';
   if (since !== '' && (provider !== 'openalex_works' || typeof since !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(since) || Number.isNaN(Date.parse(since)))) return response.status(400).json({ error: 'Since must be a date such as 2026-01-31.' });
-  const providerQuery = dois.length ? '' : query;
-  const urls = dois.length ? [abstractsUrl(dois)] : buildProviderUrls(provider, query, limit, sort, page, provider === 'openalex_authors' ? country : '', exactDoi, cursor, since);
+  const providerQuery = dois.length || connected ? '' : query;
+  const urls = connected ? [connectedWorksUrl(connected, limit, page)] : dois.length ? [abstractsUrl(dois)] : buildProviderUrls(provider, query, limit, sort, page, provider === 'openalex_authors' ? country : '', exactDoi, cursor, since);
   if (!urls.length) return response.status(400).json({ error: 'Provider configuration is invalid.' });
   const providerGapMs = providerMinimumGap(provider, query);
   const providerGroup = scholarlyProviderGroup(provider);
-  const cacheIdentity = [provider, providerQuery, limit, sort, page, country, exactDoi, cursor, ...(dois.length ? [[...dois].sort().join(',')] : []), ...(since ? [`since:${since}`] : [])];
+  const cacheIdentity = [provider, providerQuery, limit, sort, page, country, exactDoi, cursor, ...(dois.length ? [[...dois].sort().join(',')] : []), ...(since ? [`since:${since}`] : []), ...(connected ? [`works:${connected.filter}`] : [])];
   const sharedCacheKey = scholarlyCacheKey('provider-result', cacheIdentity);
   const distributed = process.env.VERCEL === '1';
 

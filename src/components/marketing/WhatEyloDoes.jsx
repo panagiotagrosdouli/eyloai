@@ -8,6 +8,12 @@ const SHOTS = [
     alt: "A table of four example studies with their design, sample size and quoted finding",
   },
   {
+    file: "write-paper.webp", width: 1527, height: 616,
+    title: "Write the paper, references included",
+    body: "Cite the papers you saved while you write. EYLO builds the reference list in APA, MLA, Chicago, IEEE or Vancouver, warns you about retracted papers and exports everything to Word.",
+    alt: "Saved example papers beside a finished APA reference list, with a button to export to Word",
+  },
+  {
     file: "project.webp", width: 1214, height: 430,
     title: "Keep everything in one project",
     body: "Papers, notes, tasks and deadlines stay together, so you can pick up where you stopped.",
