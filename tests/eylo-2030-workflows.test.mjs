@@ -18,7 +18,7 @@ test('home uses real research and EYRA entry points without simulated completion
 });
 
 test('directory contains major research and workspace workflows and a keyboard-accessible search field', () => {
-  for (const path of ['/search', '/projects', '/library', '/study-planner', '/opportunities', '/research-gaps', '/literature-review', '/labs/data', '/knowledge-graph', '/grant-builder', '/meetings', '/notes', '/files', '/labs/voice']) {
+  for (const path of ['/research-canvas', '/search', '/projects', '/library', '/study-planner', '/opportunities', '/research-gaps', '/literature-review', '/labs/data', '/knowledge-graph', '/grant-builder', '/meetings', '/notes', '/files', '/labs/voice']) {
     assert.ok(directory.includes("href: '" + path + "'"), 'missing directory destination: ' + path);
     assert.ok(app.includes('path="' + path + '"'), 'directory destination does not have an application route: ' + path);
   }

@@ -92,6 +92,7 @@ const InstitutionAdmin = lazy(() => import('@/pages/InstitutionAdmin'));
 const ResearchDataLab = lazy(() => import('@/pages/ResearchDataLab'));
 const MasterDevelopmentRoadmap = lazy(() => import('@/pages/MasterDevelopmentRoadmap'));
 const ResearchKnowledgeGraph = lazy(() => import('@/pages/ResearchKnowledgeGraph'));
+const ResearchCanvas = lazy(() => import('@/pages/ResearchCanvas'));
 
 const AiTool = ({ minimum, children }) => (
   <CapabilityGate capability="ai">
@@ -191,6 +192,7 @@ const AuthenticatedApp = () => {
           <Route path="/research-gaps" element={<ResearchGaps />} />
               <Route path="/research-journey" element={<ResearchJourney />} />
           <Route path="/literature-review" element={<LiteratureReview />} />
+          <Route path="/research-canvas" element={<ResearchCanvas />} />
           <Route path="/labs/data" element={<ResearchDataLab />} />
           <Route path="/roadmap" element={<MasterDevelopmentRoadmap />} />
           <Route path="/knowledge-graph" element={<ResearchKnowledgeGraph />} />
