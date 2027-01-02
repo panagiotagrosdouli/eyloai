@@ -21,7 +21,7 @@ test('only EU calls that can still be applied to are returned, open ones first',
     return Response.json({ results: [
       call('OLD-2024', '31094501', ['2024-03-19T17:00:00.000+0000']),
       call('SOON-2099', '31094501', ['2099-05-01T17:00:00.000+0000']),
-      call('OPEN-2099', '31094502', ['2020-01-01T17:00:00.000+0000', '2099-02-01T17:00:00.000+0000']),
+      call('OPEN-2099', '31094502', ['2020-01-01T17:00:00.000+0000', '2099-02-01T00:00:00.000+0000']),
     ] });
   };
   const response = { setHeader() {}, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
